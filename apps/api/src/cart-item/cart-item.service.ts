@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CreateCartItemDto } from './dto/create-cart-item.dto';
-import { UpdateCartItemDto } from './dto/update-cart-item.dto';
+import { UpdateManagedCartItemDto } from './dto/update-cart-item.dto';
 
 @Injectable()
 export class CartItemService {
@@ -16,7 +16,7 @@ export class CartItemService {
     return `This action returns a #${id} cartItem`;
   }
 
-  update(id: number, updateCartItemDto: UpdateCartItemDto) {
+  update(id: number, updateCartItemDto: UpdateManagedCartItemDto) {
     return `This action updates a #${id} cartItem`;
   }
 

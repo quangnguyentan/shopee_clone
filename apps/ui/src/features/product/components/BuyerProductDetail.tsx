@@ -84,7 +84,7 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
     isLoading,
     isError,
   } = useViewProductByIdQuery(productId);
-  const [addCartItem, { isLoading: isAddingToCart }] = useAddCartItemMutation();
+  const [addCartItem] = useAddCartItemMutation();
   const [selectedImage, setSelectedImage] = useState(0);
   const [variantSelection, setVariantSelection] = useState<{
     productId: string;
@@ -174,14 +174,14 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
     .filter((item) => item.id !== productId && item.status === "active")
     .slice(0, 6);
 
-  const addToCart = async (buyNow = false) => {
+  const addToCart = (buyNow = false) => {
     if (!isAuthenticated) {
       router.push(
         `/buyer/login?redirect=${encodeURIComponent(`/product/${productId}`)}`,
       );
       return;
     }
-    if (!selectedVariant) {
+    if (!product || !selectedVariant) {
       toast.error("Vui lòng chọn đầy đủ phân loại sản phẩm.");
       return;
     }
@@ -190,18 +190,25 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
       return;
     }
 
-    try {
-      const cartItem = await addCartItem({
-        variant_id: Number(selectedVariant.id),
-        quantity,
-      }).unwrap();
-      toast.success("Đã thêm sản phẩm vào giỏ hàng.");
-      if (buyNow) {
-        router.push(`/cart?selectedItem=${encodeURIComponent(cartItem.id)}`);
-      }
-    } catch (error) {
-      toast.error(getApiError(error));
+    const request = addCartItem({
+      variant_id: Number(selectedVariant.id),
+      quantity,
+      optimisticItem: {
+        product,
+        variant: selectedVariant,
+      },
+    }).unwrap();
+    if (buyNow) {
+      void request
+        .then((cartItem) => {
+          router.push(`/cart?selectedItem=${encodeURIComponent(cartItem.id)}`);
+        })
+        .catch((error) => toast.error(getApiError(error)));
+      return;
     }
+    void request
+      .then(() => toast.success("Đã thêm sản phẩm vào giỏ hàng."))
+      .catch((error) => toast.error(getApiError(error)));
   };
 
   if (isLoading) {
@@ -296,10 +303,11 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
                     type="button"
                     onClick={() => setSelectedImage(index)}
                     aria-label={`Xem ảnh ${index + 1}`}
-                    className={`relative aspect-square overflow-hidden border-2 ${selectedImage === index
-                      ? "border-red-primary"
-                      : "border-transparent"
-                      }`}
+                    className={`relative aspect-square overflow-hidden border-2 ${
+                      selectedImage === index
+                        ? "border-red-primary"
+                        : "border-transparent"
+                    }`}
                   >
                     {thumbnail && (
                       <Image
@@ -374,9 +382,7 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
             <span className="text-gray-500">
               Đã bán {formatSold(product.sold_count)}
             </span>
-            <span className="ml-auto text-xs text-gray-500">
-              Tố cáo
-            </span>
+            <span className="ml-auto text-xs text-gray-500">Tố cáo</span>
           </div>
 
           <div className="mb-5 flex flex-wrap items-baseline gap-3 bg-[#fafafa] px-4 py-4 sm:px-5">
@@ -416,9 +422,7 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
                 key={group.id}
                 className="grid grid-cols-[88px_minmax(0,1fr)] gap-3 sm:grid-cols-[96px_minmax(0,1fr)] items-start"
               >
-                <span className="pt-2 text-sm text-gray-500">
-                  {group.name}
-                </span>
+                <span className="pt-2 text-sm text-gray-500">{group.name}</span>
 
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(90px,1fr))] gap-2">
                   {group.options.map((option) => {
@@ -436,10 +440,11 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
                             },
                           })
                         }
-                        className={`w-full min-h-[40px] border bg-white px-2 py-1 text-sm truncate transition-colors ${selected
-                          ? "border-red-primary text-red-primary shadow-[inset_0_0_0_1px_#ee4d2d]"
-                          : "border-gray-200 text-gray-700 hover:border-red-primary"
-                          }`}
+                        className={`w-full min-h-[40px] border bg-white px-2 py-1 text-sm truncate transition-colors ${
+                          selected
+                            ? "border-red-primary text-red-primary shadow-[inset_0_0_0_1px_#ee4d2d]"
+                            : "border-gray-200 text-gray-700 hover:border-red-primary"
+                        }`}
                       >
                         {option.label}
                       </button>
@@ -503,15 +508,15 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
             <div className="flex flex-wrap gap-3 pl-0 sm:pl-[108px]">
               <button
                 type="button"
-                disabled={isAddingToCart || availableStock <= 0}
+                disabled={availableStock <= 0}
                 onClick={() => addToCart()}
                 className="flex h-11 items-center gap-2 border border-red-primary bg-red-50 px-5 text-sm text-red-primary hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isAddingToCart ? "Đang thêm..." : "Thêm vào giỏ hàng"}
+                Thêm vào giỏ hàng
               </button>
               <button
                 type="button"
-                disabled={isAddingToCart || availableStock <= 0}
+                disabled={availableStock <= 0}
                 onClick={() => addToCart(true)}
                 className="h-11 bg-red-primary px-8 text-sm font-medium text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
               >

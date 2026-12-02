@@ -1,4 +1,35 @@
 services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "${KAFKA_PORT:-9092}:9092"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "kafka-broker-api-versions --bootstrap-server localhost:29092",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -17,10 +48,17 @@ services:
 
   redis:
     image: redis:7-alpine
+    command:
+      ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   recommendation-service:
     build:
@@ -28,10 +66,13 @@ services:
       dockerfile: apps/recommendation-service/Dockerfile
     environment:
       DATABASE_URL: ${RECOMMENDATION_DATABASE_URL:-postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:-local-dev-only}@postgres:5432/shopee_clone}
+      KAFKA_BROKERS: kafka:29092
     ports:
       - "${RECOMMENDATION_PORT:-8000}:8000"
     depends_on:
       postgres:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
 
   api:
@@ -48,10 +89,16 @@ services:
       BUYER_ENV: ${BUYER_ENV:-http://localhost:3000}
       ADMIN_ENV: ${ADMIN_ENV:-http://localhost:8081}
       RECOMMENDATION_SERVICE_URL: http://recommendation-service:8000
+      KAFKA_BROKERS: kafka:29092
+      REDIS_URL: redis://redis:6379
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       recommendation-service:
         condition: service_started

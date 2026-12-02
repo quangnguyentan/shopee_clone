@@ -33,6 +33,8 @@ import { CategoryAttributeModule } from './category-attributes/category-attribut
 import { CategoryAttributeValueModule } from './category-attribute-values/category-attribute-values.module';
 import { SearchLogModule } from './search-log/search-log.module';
 import { RecommendationModule } from './recommendation/recommendation.module';
+import { KafkaModule } from './kafka/kafka.module';
+import { RedisModule } from './redis/redis.module';
 @Module({
   imports: [
     ServeStaticModule.forRoot({
@@ -97,6 +99,8 @@ import { RecommendationModule } from './recommendation/recommendation.module';
     ProductVariantAttributeModule,
     SearchLogModule,
     RecommendationModule,
+    KafkaModule,
+    RedisModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -26,6 +26,44 @@ Default endpoints: storefront `http://localhost:3000`, admin `http://localhost:8
 
 The admin is a static bundle, and the Next storefront builds its browser bundle and standalone server at image-build time, so public API, socket, reCAPTCHA and assets values must be set before building. Set the corresponding `NEXT_PUBLIC_*` and `VITE_*` variables before `docker compose up --build` for a non-default environment. Compose includes development-only local JWT and PostgreSQL defaults; override them for any shared/staging environment. Set the Cloudinary variables to use asset upload functionality. The database starts empty: apply the project's schema/migrations before expecting API operations to work.
 
+Kafka runs with Zookeeper in Compose. Use `localhost:9092` from host processes and `kafka:29092` between containers. The Nest API publishes `shopee.orders.completed` and `shopee.products.updated`, and consumes `shopee.user.signals`; the recommendation service consumes product updates and invalidates its TF-IDF catalog cache. Stock is reserved (decremented under a PostgreSQL row lock and transaction) during checkout and returned on failed/cancelled orders; it is not decremented a second time when the order is completed.
+
+When running the API directly with `npm run dev`, start Docker Desktop and Kafka first:
+
+```powershell
+npm run kafka:up
+docker compose ps kafka
+npm run dev
+```
+
+`npm run kafka:up` starts only Zookeeper and Kafka; `npm run kafka:down` stops them. The API's Kafka consumer requires a reachable broker at startup, so starting the API before Kafka will cause the consumer connection retries to fail. The `docker compose up --build` path already waits for Kafka's health check before starting the API container.
+
+To run focused checks:
+
+```powershell
+npm run build -w apps/api
+npm run test -w apps/api -- --runInBand order/order.service.spec.ts product/product.service.spec.ts search-log/search-log.service.spec.ts
+python -m pip install -r apps/recommendation-service/requirements.txt
+python -m unittest discover -s apps/recommendation-service/tests
+```
+
+For a local Kafka smoke test, create the topics and inspect emitted events:
+
+```powershell
+docker compose exec kafka kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --replication-factor 1 --partitions 1 --topic shopee.orders.completed
+docker compose exec kafka kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --replication-factor 1 --partitions 1 --topic shopee.products.updated
+docker compose exec kafka kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --replication-factor 1 --partitions 1 --topic shopee.user.signals
+docker compose exec kafka kafka-console-consumer --bootstrap-server kafka:29092 --topic shopee.products.updated --from-beginning
+```
+
+In another terminal, publish test signals consumed by the Nest API:
+
+```powershell
+docker compose exec kafka kafka-console-producer --bootstrap-server kafka:29092 --topic shopee.user.signals
+```
+
+Nest's Kafka transport expects an event envelope. Enter `{"pattern":"shopee.user.signals","data":{"action":"search","userId":"1","keyword":"dien thoai"}}` or `{"pattern":"shopee.user.signals","data":{"action":"click","userId":"1","productId":"2"}}` and confirm rows were added to `search_logs`. Complete a buyer order and check `shopee.orders.completed`; create/update/delete a product and check `shopee.products.updated`. The recommendation cache is rebuilt from the database on the next recommendation request after a product event.
+
 ## Jenkins prerequisites and parameters
 
 Use a Linux Jenkins agent labeled `linux-docker-aws` with Node.js/npm matching the lockfile (npm 11), AWS CLI, Docker with Buildx, `kubectl`, `envsubst` (from `gettext`), and network access to ECR/EKS. Install the Jenkins Credentials Binding plugin for secret values. The Docker daemon must support the requested `BUILD_PLATFORMS`; use a Buildx builder with QEMU/binfmt registered for cross-architecture builds.

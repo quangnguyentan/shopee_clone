@@ -27,6 +27,9 @@ import { Shop } from '@/shop/entities/shop.entity';
 import { slugify } from '@/common/utils/slug.util';
 import { createProductVariantSignature } from '@/common/utils/product-variant-signature.util';
 import type { BuyerProductSort } from './dto/buyer-products-query.dto';
+import { KafkaEventPublisher } from '@/kafka/kafka-event-publisher.service';
+import { KafkaTopics } from '@/kafka/kafka-topics';
+import type { ProductUpdatedEvent } from '@/kafka/kafka-topics';
 
 type ProductManager = { userId: number; role: 'admin' | 'seller' };
 
@@ -45,6 +48,7 @@ export class ProductService extends BaseService<Product> {
   constructor(
     @InjectRepository(Product)
     repo: Repository<Product>,
+    private readonly kafkaEvents: KafkaEventPublisher,
   ) {
     super(repo);
   }
@@ -53,7 +57,7 @@ export class ProductService extends BaseService<Product> {
     const shop = await this.getManagedShop(user, dto.shop_id);
     const slug = await this.createProductSlug(shop.id, dto.name);
     const { category_id, ...productFields } = dto;
-    return this.create({
+    const product = await this.create({
       ...productFields,
       category_id: String(category_id),
       shop_id: shop.id,
@@ -62,6 +66,8 @@ export class ProductService extends BaseService<Product> {
       shop,
       description: dto.description,
     });
+    await this.publishProductUpdated(String(product.id), 'created');
+    return product;
   }
 
   private async getManagedShop(user: ProductManager, requestedShopId?: number) {
@@ -135,7 +141,9 @@ export class ProductService extends BaseService<Product> {
       is_active:
         dto.status === undefined ? product.is_active : dto.status === 'active',
     });
-    return this.repo.save(product);
+    const updated = await this.repo.save(product);
+    await this.publishProductUpdated(String(updated.id), 'updated');
+    return updated;
   }
 
   async deleteProduct(productId: number, user: ProductManager) {
@@ -148,6 +156,7 @@ export class ProductService extends BaseService<Product> {
       );
       await manager.softDelete(Product, String(productId));
     });
+    await this.publishProductUpdated(String(productId), 'deleted');
     return { success: true, id: String(productId) };
   }
 
@@ -416,7 +425,7 @@ export class ProductService extends BaseService<Product> {
     user: ProductManager,
     dto: CreateProductWithVariantDto,
   ) {
-    return this.repo.manager.transaction(async (manager) => {
+    const product = await this.repo.manager.transaction(async (manager) => {
       const combinations = generateCombinations(dto.attributes);
 
       if (combinations.length !== dto.variants.length) {
@@ -580,6 +589,10 @@ export class ProductService extends BaseService<Product> {
         },
       });
     });
+    if (product) {
+      await this.publishProductUpdated(String(product.id), 'created');
+    }
+    return product;
   }
 
   async updateFullProduct(
@@ -587,7 +600,7 @@ export class ProductService extends BaseService<Product> {
     user: ProductManager,
     dto: CreateProductWithVariantDto,
   ) {
-    return this.repo.manager.transaction(async (manager) => {
+    const product = await this.repo.manager.transaction(async (manager) => {
       const product = await manager.findOne(Product, {
         where: { id: String(productId) },
         relations: ['variants', 'shop', 'shop.user'],
@@ -784,6 +797,21 @@ export class ProductService extends BaseService<Product> {
         },
       });
     });
+    if (product) {
+      await this.publishProductUpdated(String(product.id), 'updated');
+    }
+    return product;
+  }
+
+  private publishProductUpdated(
+    productId: string,
+    operation: 'created' | 'updated' | 'deleted',
+  ) {
+    const event: ProductUpdatedEvent = {
+      productId,
+      operation,
+    };
+    return this.kafkaEvents.emit(KafkaTopics.PRODUCT_UPDATED, event);
   }
 
   async searchProducts(
@@ -825,6 +853,7 @@ export class ProductService extends BaseService<Product> {
     SELECT keyword, count
     FROM search_logs
     WHERE DATE(created_at) = CURDATE()
+      AND keyword <> ''
     ORDER BY count DESC
     LIMIT ?
   `,
@@ -907,6 +936,7 @@ export class ProductService extends BaseService<Product> {
     FROM search_logs sl
     JOIN products p ON p.id = sl.product_id
     WHERE sl.created_at::date = CURRENT_DATE
+      AND sl.keyword <> ''
       AND p.status = 'active'
     GROUP BY p.id
     ORDER BY search_count DESC

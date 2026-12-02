@@ -86,6 +86,11 @@ class RecommendationService:
         self._cached_at = 0.0
         self._cache_lock = threading.Lock()
 
+    def invalidate_cache(self) -> None:
+        with self._cache_lock:
+            self._cache = None
+            self._cached_at = 0.0
+
     def get_similar_products(
         self,
         product_id: int,

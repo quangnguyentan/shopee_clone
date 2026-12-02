@@ -39,6 +39,40 @@ export class ProductController extends BaseController<Product> {
     super(service);
   }
 
+  @AuthRole('admin')
+  @Post()
+  @ApiAuthenticated()
+  create(
+    @Body() dto: CreateProductDto,
+    @CurrentUser() user?: { userId: number; role: 'admin' | 'seller' },
+  ) {
+    if (!user) throw new UnauthorizedException();
+    return this.service.createProduct(user, dto);
+  }
+
+  @AuthRole('admin')
+  @Patch(':id')
+  @ApiAuthenticated()
+  update(
+    @Param('id', ParseIntPipe) id: string,
+    @Body() dto: UpdateProductDto,
+    @CurrentUser() user?: { userId: number; role: 'admin' | 'seller' },
+  ) {
+    if (!user) throw new UnauthorizedException();
+    return this.service.updateProduct(+id, user, dto);
+  }
+
+  @AuthRole('admin')
+  @Delete(':id')
+  @ApiAuthenticated()
+  remove(
+    @Param('id') id: string,
+    @CurrentUser() user?: { userId: number; role: 'admin' | 'seller' },
+  ) {
+    if (!user) throw new UnauthorizedException();
+    return this.service.deleteProduct(+id, user);
+  }
+
   @Get('shop/:shopId')
   findByShop(@Param('shopId') shopId: string) {
     return this.service.findByShop(+shopId);

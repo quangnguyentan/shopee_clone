@@ -47,4 +47,25 @@ describe('SearchLogService', () => {
       user_id: null,
     });
   });
+
+  it('stores Kafka click signals as product search logs', async () => {
+    await service.recordSignal({
+      action: 'click',
+      userId: '42',
+      productId: '17',
+    });
+
+    expect(searchLogRepository.insert).toHaveBeenCalledWith({
+      keyword: '',
+      product_id: 17,
+      user_id: 42,
+    });
+  });
+
+  it('rejects click signals without a product id', async () => {
+    await expect(
+      service.recordSignal({ action: 'click', userId: 42 }),
+    ).rejects.toThrow('Click signals require a productId');
+    expect(searchLogRepository.insert).not.toHaveBeenCalled();
+  });
 });
