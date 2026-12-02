@@ -4,6 +4,11 @@ import { ProductVariant } from '@/product-variant/entities/product-variant.entit
 import { createProductVariantSignature } from '@/common/utils/product-variant-signature.util';
 import { Product } from './entities/product.entity';
 import { ProductService } from './product.service';
+import { KafkaEventPublisher } from '@/kafka/kafka-event-publisher.service';
+
+const kafkaEvents = {
+  emit: jest.fn().mockResolvedValue(undefined),
+} as unknown as KafkaEventPublisher;
 
 describe('ProductService seller ownership', () => {
   it('creates seller products in the authenticated seller shop, not the submitted shop', async () => {
@@ -18,7 +23,10 @@ describe('ProductService seller ownership', () => {
       create: jest.fn((value) => value),
       save: jest.fn((value) => Promise.resolve(value)),
     };
-    const service = new ProductService(repo as unknown as Repository<Product>);
+    const service = new ProductService(
+      repo as unknown as Repository<Product>,
+      kafkaEvents,
+    );
 
     await service.createProduct(
       { userId: 12, role: 'seller' },
@@ -51,7 +59,10 @@ describe('ProductService seller ownership', () => {
         }),
       },
     };
-    const service = new ProductService(repo as unknown as Repository<Product>);
+    const service = new ProductService(
+      repo as unknown as Repository<Product>,
+      kafkaEvents,
+    );
 
     await expect(
       service.updateProduct(1, { userId: 12, role: 'seller' }, {}),
@@ -80,7 +91,10 @@ describe('ProductService buyer product filters', () => {
     const repo = {
       createQueryBuilder: jest.fn(() => queryBuilder),
     };
-    const service = new ProductService(repo as unknown as Repository<Product>);
+    const service = new ProductService(
+      repo as unknown as Repository<Product>,
+      kafkaEvents,
+    );
 
     await service.findAllView({ page: 2, limit: 10 }, '5', 100, 500, {
       minRating: 4,
@@ -154,7 +168,10 @@ describe('ProductService buyer product detail', () => {
     const repo = {
       findOne: jest.fn().mockResolvedValue(product),
     };
-    const service = new ProductService(repo as unknown as Repository<Product>);
+    const service = new ProductService(
+      repo as unknown as Repository<Product>,
+      kafkaEvents,
+    );
 
     const result = await service.findOneView(23);
 
@@ -230,7 +247,13 @@ describe('ProductService buyer product detail', () => {
           transaction: jest.fn((callback) => callback(manager)),
         },
       };
-      return { service: new ProductService(repo as unknown as Repository<Product>), manager };
+      return {
+        service: new ProductService(
+          repo as unknown as Repository<Product>,
+          kafkaEvents,
+        ),
+        manager,
+      };
     };
 
     it('updates a matching variant in place and preserves its flash-sale reference', async () => {

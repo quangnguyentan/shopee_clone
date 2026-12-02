@@ -13,9 +13,12 @@ import { Repository } from 'typeorm';
 import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 import { ProductVariant } from '@/product-variant/entities/product-variant.entity';
+import { RedisService } from '@/redis/redis.service';
 
 @Injectable()
 export class CartService {
+  private readonly cacheTtlSeconds = 3;
+
   constructor(
     @InjectRepository(Cart)
     private readonly cartRepo: Repository<Cart>,
@@ -25,10 +28,15 @@ export class CartService {
 
     @InjectRepository(ProductVariant)
     private readonly variantRepo: Repository<ProductVariant>,
+    private readonly redisService: RedisService,
   ) {}
 
   async getMyCart(userId: number) {
-    return this.cartRepo.findOne({
+    const cacheKey = this.getCartCacheKey(userId);
+    const cachedCart = await this.redisService.getJson(cacheKey);
+    if (cachedCart) return cachedCart;
+
+    const cart = await this.cartRepo.findOne({
       where: { user: { id: userId } } as any,
       relations: [
         'items',
@@ -41,6 +49,10 @@ export class CartService {
         'items.product_variant.attributes.value',
       ],
     });
+    if (cart) {
+      await this.redisService.setJson(cacheKey, cart, this.cacheTtlSeconds);
+    }
+    return cart;
   }
 
   async addItem(userId: number, dto: AddCartItemDto) {
@@ -52,19 +64,22 @@ export class CartService {
       throw new NotFoundException('Product variant not found');
     }
 
-    let cart = await this.getMyCart(userId);
+    let cart = await this.cartRepo.findOne({
+      where: { user: { id: String(userId) } },
+      select: { id: true },
+    });
 
     if (!cart) {
       cart = await this.cartRepo.save({
-        user: { id: userId } as any,
+        user: { id: String(userId) },
       });
     }
 
     const existedItem = await this.itemRepo.findOne({
       where: {
         cart: { id: cart.id },
-        product_variant: { id: dto.variant_id },
-      } as any,
+        product_variant: { id: String(dto.variant_id) },
+      },
     });
 
     if (existedItem) {
@@ -74,7 +89,13 @@ export class CartService {
         );
       }
       existedItem.quantity += dto.quantity;
-      return this.itemRepo.save(existedItem);
+      const savedItem = await this.itemRepo.save(existedItem);
+      await this.invalidateCartCache(userId);
+      return {
+        id: savedItem.id,
+        quantity: savedItem.quantity,
+        cartId: cart.id,
+      };
     }
 
     if (dto.quantity > variant.stock) {
@@ -83,11 +104,17 @@ export class CartService {
       );
     }
 
-    return this.itemRepo.save({
+    const savedItem = await this.itemRepo.save({
       cart: { id: cart.id } as any,
       product_variant: { id: dto.variant_id } as any,
       quantity: dto.quantity,
     });
+    await this.invalidateCartCache(userId);
+    return {
+      id: savedItem.id,
+      quantity: savedItem.quantity,
+      cartId: cart.id,
+    };
   }
 
   async removeItem(itemId: number, userId: number) {
@@ -96,19 +123,20 @@ export class CartService {
       relations: ['cart', 'cart.user'],
     });
 
-    if (!item || item.cart?.user?.id !== String(userId)) {
+    if (!item) {
+      await this.invalidateCartCache(userId);
+      return { success: true };
+    }
+    if (item.cart?.user?.id !== String(userId)) {
       throw new ForbiddenException('Not allowed');
     }
 
     await this.itemRepo.delete(itemId);
+    await this.invalidateCartCache(userId);
     return { success: true };
   }
 
-  async updateItem(
-    itemId: number,
-    userId: number,
-    dto: UpdateCartItemDto,
-  ) {
+  async updateItem(itemId: number, userId: number, dto: UpdateCartItemDto) {
     const item = await this.itemRepo.findOne({
       where: { id: itemId },
       relations: ['cart', 'cart.user', 'product_variant'],
@@ -132,6 +160,15 @@ export class CartService {
 
     item.quantity = dto.quantity;
     await this.itemRepo.save(item);
+    await this.invalidateCartCache(userId);
     return { id: item.id, quantity: item.quantity };
+  }
+
+  private getCartCacheKey(userId: number) {
+    return `cart:view:${userId}`;
+  }
+
+  private invalidateCartCache(userId: number) {
+    return this.redisService.delete(this.getCartCacheKey(userId));
   }
 }

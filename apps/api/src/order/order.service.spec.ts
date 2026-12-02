@@ -8,6 +8,10 @@ import { Shipping } from '@/shipping/entities/shipping.entity';
 import { PaymentService } from '@/payment/payment.service';
 import { ConfigService } from '@nestjs/config';
 import { OrderService } from './order.service';
+import { ProductVariant } from '@/product-variant/entities/product-variant.entity';
+import { KafkaEventPublisher } from '@/kafka/kafka-event-publisher.service';
+import { KafkaTopics } from '@/kafka/kafka-topics';
+import { BadRequestException } from '@nestjs/common';
 import {
   OrderStatus,
   ShopOrderShippingStatus,
@@ -19,10 +23,12 @@ describe('OrderService', () => {
   const shopOrderRepo = { findAndCount: jest.fn() };
   const orderRepo = { findAndCount: jest.fn(), findOne: jest.fn() };
   const dataSource = { transaction: jest.fn() };
+  const kafkaEvents = { emit: jest.fn().mockResolvedValue(undefined) };
   let service: OrderService;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    kafkaEvents.emit.mockResolvedValue(undefined);
     service = new OrderService(
       orderRepo as unknown as Repository<Order>,
       shopOrderRepo as unknown as Repository<ShopOrder>,
@@ -30,6 +36,7 @@ describe('OrderService', () => {
       dataSource as unknown as DataSource,
       {} as PaymentService,
       {} as ConfigService,
+      kafkaEvents as unknown as KafkaEventPublisher,
     );
   });
 
@@ -169,6 +176,7 @@ describe('OrderService', () => {
       dataSource as unknown as DataSource,
       paymentService as unknown as PaymentService,
       { get: jest.fn().mockReturnValue('0') } as unknown as ConfigService,
+      kafkaEvents as unknown as KafkaEventPublisher,
     );
 
     await service.create(14, {
@@ -189,6 +197,73 @@ describe('OrderService', () => {
       ([entity]) => entity === OrderItem,
     );
     expect(savedOrderItems?.[1][0].price).toBe('1496.00');
+    expect(manager.save).toHaveBeenCalledWith(
+      ProductVariant,
+      expect.objectContaining({ id: 'variant-1', stock: 1 }),
+    );
+  });
+
+  it('rejects checkout when the locked variant has insufficient stock', async () => {
+    const manager = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce({ id: 'cart-1' })
+        .mockResolvedValueOnce({
+          id: 'variant-1',
+          product_id: 'product-1',
+          stock: 0,
+          sku: 'SKU-1',
+        })
+        .mockResolvedValueOnce({
+          id: 'product-1',
+          name: 'Product',
+          status: 'active',
+          shop_id: '11',
+          shop: { id: '11', status: 'active' },
+        }),
+      find: jest.fn().mockResolvedValueOnce([
+        {
+          id: '3',
+          product_variant: { id: 'variant-1' },
+          quantity: 1,
+        },
+      ]),
+      create: jest.fn((_entity, value) => value),
+      save: jest.fn(),
+    };
+    dataSource.transaction.mockImplementation((work) => work(manager));
+    const paymentService = {
+      isMethodAvailable: jest.fn().mockReturnValue(true),
+    };
+    service = new OrderService(
+      orderRepo as unknown as Repository<Order>,
+      shopOrderRepo as unknown as Repository<ShopOrder>,
+      shopRepo as unknown as Repository<Shop>,
+      dataSource as unknown as DataSource,
+      paymentService as unknown as PaymentService,
+      { get: jest.fn().mockReturnValue('0') } as unknown as ConfigService,
+      kafkaEvents as unknown as KafkaEventPublisher,
+    );
+
+    await expect(
+      service.create(
+        14,
+        {
+          shipping_address: {
+            receiver_name: 'Buyer',
+            phone: '0123456789',
+            province_code: 1,
+            province_name: 'Hanoi',
+            ward_code: 1,
+            ward_name: 'Ward',
+            address: 'Street',
+          },
+          payment_method: 'cod',
+          selected_item_ids: ['3'],
+        },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(manager.save).not.toHaveBeenCalled();
   });
 
   it('rejects seller status jumps that skip the allowed workflow', async () => {
@@ -307,6 +382,7 @@ describe('OrderService', () => {
     };
     const parentOrder = {
       id: 'order-1',
+      buyer_id: '9',
       status: OrderStatus.SHIPPED,
       payment_status: 'pending',
     };
@@ -320,7 +396,13 @@ describe('OrderService', () => {
       find: jest
         .fn()
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ status: ShopOrderStatus.COMPLETED }]),
+        .mockResolvedValueOnce([{ status: ShopOrderStatus.COMPLETED }])
+        .mockResolvedValueOnce([
+          {
+            product_variant: { product_id: 'product-1' },
+            quantity: 2,
+          },
+        ]),
       save: jest.fn(async (entity) => entity),
       create: jest.fn((_entity, value) => value),
     };
@@ -337,6 +419,14 @@ describe('OrderService', () => {
     expect(parentOrder.payment_status).toBe('paid');
     expect(codPayment.status).toBe('succeeded');
     expect(codPayment.paid_at).toBeInstanceOf(Date);
+    expect(kafkaEvents.emit).toHaveBeenCalledWith(
+      KafkaTopics.ORDER_COMPLETED,
+      {
+        orderId: 'order-1',
+        userId: '9',
+        items: [{ productId: 'product-1', quantity: 2 }],
+      },
+    );
   });
 
   it('does not reveal another buyer shop order', async () => {

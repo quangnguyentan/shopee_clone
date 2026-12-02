@@ -16,18 +16,6 @@ interface FilterSidebarProps {
   onApplyFilters: (filters: CategoryFilters) => void;
 }
 
-const findCategory = (
-  categories: Category[],
-  categoryId: string,
-): Category | undefined => {
-  for (const category of categories) {
-    if (category.id === categoryId) return category;
-    const childMatch = findCategory(category.children ?? [], categoryId);
-    if (childMatch) return childMatch;
-  }
-  return undefined;
-};
-
 const findCategoryPath = (
   categories: Category[],
   categoryId: string,
@@ -71,17 +59,60 @@ const FilterSidebar = ({
   const [attributeFilters, setAttributeFilters] = useState<
     Record<string, string[]>
   >(filters.attributeFilters);
-  const category = useMemo(
-    () => findCategory(categoryTree, categoryId),
-    [categoryTree, categoryId],
-  );
   const categoryPath = useMemo(
     () => findCategoryPath(categoryTree, categoryId),
     [categoryTree, categoryId],
   );
-  const visibleProvinces = showAllProvinces
-    ? provinces
-    : provinces.slice(0, 5);
+  const rootCategory = categoryPath[0];
+  const selectedPath = categoryPath.slice(1);
+  const visibleProvinces = showAllProvinces ? provinces : provinces.slice(0, 5);
+
+  const renderCategoryChildren = (
+    categories: Category[],
+    path: Category[],
+    depth: number,
+  ) =>
+    categories.map((item) => {
+      const isCurrent = item.id === categoryId;
+      const isAncestor = path[depth]?.id === item.id && !isCurrent;
+
+      return (
+        <div key={item.id}>
+          <div className="flex items-start">
+            <span
+              aria-hidden="true"
+              className={`w-2 shrink-0 ${
+                isCurrent ? "text-red-primary" : "text-gray-500"
+              }`}
+            >
+              {isCurrent ? "›" : ""}
+            </span>
+            {isCurrent ? (
+              <span
+                aria-current="page"
+                className="font-medium leading-5 text-red-primary"
+              >
+                {item.name}
+              </span>
+            ) : (
+              <Link
+                href={`/${createShopeeSlug(item.name, "cat", item.id)}`}
+                className={`leading-5 hover:text-red-primary ${
+                  isAncestor ? "font-semibold text-gray-900" : "text-gray-600"
+                }`}
+              >
+                {item.name}
+              </Link>
+            )}
+          </div>
+          {isAncestor && item.children?.length > 0 && (
+            <div className="mt-2 space-y-2">
+              {renderCategoryChildren(item.children, path, depth + 1)}
+            </div>
+          )}
+        </div>
+      );
+    });
 
   const toggleProvince = (code: number) => {
     setProvinceCodes((current) =>
@@ -159,28 +190,47 @@ const FilterSidebar = ({
           <span aria-hidden="true">☷</span>
           Tất cả danh mục
         </h2>
-        {categoryPath.slice(0, -1).map((ancestor) => (
-          <Link
-            key={ancestor.id}
-            href={`/${createShopeeSlug(ancestor.name, "cat", ancestor.id)}`}
-            className="mb-2 block text-gray-600 hover:text-red-primary"
-          >
-            ‹ {ancestor.name}
-          </Link>
-        ))}
-        <div className="space-y-2 border-l border-gray-200 pl-3">
-          <span className="block font-medium text-red-primary">
-            {category?.name ?? "Danh mục"}
-          </span>
-          {category?.children?.map((child) => (
-            <Link
-              key={child.id}
-              href={`/${createShopeeSlug(child.name, "cat", child.id)}`}
-              className="block leading-5 text-gray-600 hover:text-red-primary"
-            >
-              {child.name}
-            </Link>
-          ))}
+        <div className="space-y-2">
+          {rootCategory ? (
+            <>
+              <div className="flex items-start">
+                <span
+                  aria-hidden="true"
+                  className={`w-2 shrink-0 ${
+                    rootCategory.id === categoryId
+                      ? "text-red-primary"
+                      : "text-gray-500"
+                  }`}
+                >
+                  {rootCategory.id === categoryId ? "›" : ""}
+                </span>
+                {rootCategory.id === categoryId ? (
+                  <span
+                    aria-current="page"
+                    className="font-semibold leading-5 text-red-primary"
+                  >
+                    {rootCategory.name}
+                  </span>
+                ) : (
+                  <Link
+                    href={`/${createShopeeSlug(rootCategory.name, "cat", rootCategory.id)}`}
+                    className="font-semibold leading-5 text-gray-900 hover:text-red-primary"
+                  >
+                    {rootCategory.name}
+                  </Link>
+                )}
+              </div>
+              <div className="space-y-2">
+                {renderCategoryChildren(
+                  rootCategory.children ?? [],
+                  selectedPath,
+                  0,
+                )}
+              </div>
+            </>
+          ) : (
+            <span className="block text-gray-600">Danh mục</span>
+          )}
         </div>
       </section>
 

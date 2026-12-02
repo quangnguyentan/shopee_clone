@@ -7,11 +7,37 @@ import { SessionActivityInterceptor } from './session/interceptors/session-activ
 import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
 import * as bodyParser from 'body-parser';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { ConfigService } from '@nestjs/config';
+import { Partitioners } from 'kafkajs';
 const BUYER_URL = process.env.BUYER_ENV;
 const ADMIN_URL = process.env.ADMIN_ENV;
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const config = app.get(ConfigService);
+  const kafkaBrokers = (config.get<string>('KAFKA_BROKERS') ?? 'localhost:9092')
+    .split(',')
+    .map((broker) => broker.trim())
+    .filter(Boolean);
+  if (kafkaBrokers.length === 0) {
+    throw new Error('KAFKA_BROKERS must contain at least one broker');
+  }
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.KAFKA,
+    options: {
+      client: {
+        clientId: 'shopee-api-consumer',
+        brokers: kafkaBrokers,
+      },
+      consumer: {
+        groupId: 'shopee-user-signals',
+      },
+      producer: {
+        createPartitioner: Partitioners.LegacyPartitioner,
+      },
+    },
+  });
   app.use(bodyParser.json({ limit: '10mb' }));
   app.use(bodyParser.urlencoded({ limit: '10mb', extended: true }));
   app.use(cookieParser());
@@ -58,6 +84,7 @@ async function bootstrap() {
     jsonDocumentUrl: 'api/docs-json',
   });
 
+  await app.startAllMicroservices();
   await app.listen(process.env.PORT ?? 8080, '0.0.0.0');
 }
 bootstrap();

@@ -37,6 +37,8 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { BuyerOrdersQueryDto } from './dto/buyer-orders-query.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { UpdateSellerOrderStatusDto } from './dto/update-seller-order-status.dto';
+import { KafkaEventPublisher } from '@/kafka/kafka-event-publisher.service';
+import { KafkaTopics, OrderCompletedEvent } from '@/kafka/kafka-topics';
 
 type OrderManager = { userId: number; role: 'admin' | 'seller' };
 
@@ -76,6 +78,7 @@ export class OrderService {
     private readonly dataSource: DataSource,
     private readonly paymentService: PaymentService,
     private readonly config: ConfigService,
+    private readonly kafkaEvents: KafkaEventPublisher,
   ) {}
 
   async create(
@@ -155,7 +158,7 @@ export class OrderService {
           );
         }
         if (variant.stock < item.quantity) {
-          throw new ConflictException(
+          throw new BadRequestException(
             `Insufficient stock for product "${product.name}"`,
           );
         }
@@ -515,7 +518,7 @@ export class OrderService {
     dto: UpdateOrderDto,
     actor: OrderManager,
   ) {
-    return this.dataSource.transaction(async (manager) => {
+    const outcome = await this.dataSource.transaction(async (manager) => {
       const order = await manager.findOne(Order, { where: { id } });
       if (!order) throw new NotFoundException('Order not found');
 
@@ -606,8 +609,20 @@ export class OrderService {
         ],
       });
       if (!updated) throw new NotFoundException('Order not found');
-      return this.toAdminOrder(updated);
+      const completedEvent =
+        dto.status === OrderStatus.COMPLETED &&
+        previousStatus !== OrderStatus.COMPLETED
+          ? await this.createOrderCompletedEvent(manager, order)
+          : null;
+      return { result: this.toAdminOrder(updated), completedEvent };
     });
+    if (outcome.completedEvent) {
+      await this.kafkaEvents.emit(
+        KafkaTopics.ORDER_COMPLETED,
+        outcome.completedEvent,
+      );
+    }
+    return outcome.result;
   }
 
   async updateSellerOrderStatus(
@@ -622,7 +637,7 @@ export class OrderService {
       throw new NotFoundException('Order not found');
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const outcome = await this.dataSource.transaction(async (manager) => {
       const shopOrder = await manager.findOne(ShopOrder, {
         where: {
           id: shopOrderId,
@@ -697,18 +712,25 @@ export class OrderService {
           to_status: dto.status,
         }),
       );
-      await this.syncParentOrderStatus(
+      const completedEvent = await this.syncParentOrderStatus(
         manager,
         shopOrder.order_id,
         actor.userId,
       );
 
-      return this.toSellerOrder(shopOrder);
+      return { result: this.toSellerOrder(shopOrder), completedEvent };
     });
+    if (outcome.completedEvent) {
+      await this.kafkaEvents.emit(
+        KafkaTopics.ORDER_COMPLETED,
+        outcome.completedEvent,
+      );
+    }
+    return outcome.result;
   }
 
   async completeMyShopOrder(shopOrderId: string, buyerId: number) {
-    return this.dataSource.transaction(async (manager) => {
+    const outcome = await this.dataSource.transaction(async (manager) => {
       const shopOrder = await manager.findOne(ShopOrder, {
         where: { id: shopOrderId },
         relations: ['order'],
@@ -745,18 +767,28 @@ export class OrderService {
           to_status: ShopOrderStatus.COMPLETED,
         }),
       );
-      await this.syncParentOrderStatus(
+      const completedEvent = await this.syncParentOrderStatus(
         manager,
         shopOrder.order_id,
         buyerId,
       );
 
       return {
-        id: shopOrder.id,
-        status: shopOrder.status,
-        shipping_status: shopOrder.shipping_status,
+        result: {
+          id: shopOrder.id,
+          status: shopOrder.status,
+          shipping_status: shopOrder.shipping_status,
+        },
+        completedEvent,
       };
     });
+    if (outcome.completedEvent) {
+      await this.kafkaEvents.emit(
+        KafkaTopics.ORDER_COMPLETED,
+        outcome.completedEvent,
+      );
+    }
+    return outcome.result;
   }
 
   async remove(_id: string) {
@@ -776,11 +808,17 @@ export class OrderService {
     manager: EntityManager,
     orderId: string,
     actorUserId: number,
-  ) {
+  ): Promise<OrderCompletedEvent | null> {
+    const order = await manager.findOne(Order, {
+      where: { id: orderId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!order) return null;
+
     const shopOrders = await manager.find(ShopOrder, {
       where: { order_id: orderId },
     });
-    if (shopOrders.length === 0) return;
+    if (shopOrders.length === 0) return null;
 
     const statuses = shopOrders.map((shopOrder) => shopOrder.status);
     let status: OrderStatus;
@@ -814,8 +852,7 @@ export class OrderService {
       status = OrderStatus.PROCESSING;
     }
 
-    const order = await manager.findOne(Order, { where: { id: orderId } });
-    if (!order || order.status === status) return;
+    if (order.status === status) return null;
 
     const previousStatus = order.status;
     order.status = status;
@@ -846,6 +883,28 @@ export class OrderService {
         to_status: status,
       }),
     );
+    if (status === OrderStatus.COMPLETED) {
+      return this.createOrderCompletedEvent(manager, order);
+    }
+    return null;
+  }
+
+  private async createOrderCompletedEvent(
+    manager: EntityManager,
+    order: Order,
+  ): Promise<OrderCompletedEvent> {
+    const items = await manager.find(OrderItem, {
+      where: { order_id: order.id },
+      relations: ['product_variant'],
+    });
+    return {
+      orderId: order.id,
+      userId: order.buyer_id,
+      items: items.map((item) => ({
+        productId: item.product_variant.product_id,
+        quantity: item.quantity,
+      })),
+    };
   }
 
   private toSafeBuyer(buyer: Order['buyer']) {

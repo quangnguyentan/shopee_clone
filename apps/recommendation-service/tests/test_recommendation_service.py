@@ -105,6 +105,13 @@ class RecommendationServiceTests(unittest.TestCase):
 
         self.assertEqual([item.product_id for item in recommendations], [4])
 
+    def test_invalidating_catalog_cache_reloads_products(self) -> None:
+        self.service.get_similar_products(1, self.repository)
+        self.service.invalidate_cache()
+        self.service.get_similar_products(1, self.repository)
+
+        self.assertEqual(self.repository.load_count, 2)
+
     def test_cart_recommendations_prioritize_accessories(self) -> None:
         recommendations = self.service.get_cart_recommendations(
             [1, 2], self.repository, limit=3

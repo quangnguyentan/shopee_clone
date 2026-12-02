@@ -6,12 +6,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  cartApi,
   useGetMyCartQuery,
   useRemoveCartItemMutation,
   useUpdateCartItemMutation,
 } from "@/src/common/api/cart.api";
 import type { CartItemView } from "@/src/common/api/cart.api";
-import { useAppSelector } from "@/src/common/hooks/useAppSelector";
+import {
+  useAppDispatch,
+  useAppSelector,
+} from "@/src/common/hooks/useAppSelector";
 import { getAssetUrl } from "@/src/lib/assets";
 import { formatCurrency } from "@/src/common/helper/formatCurrency";
 import {
@@ -20,9 +24,14 @@ import {
 } from "@/src/common/api/product.api";
 import ProductCard from "@/src/features/home/components/ProductCard";
 
+const QUANTITY_UPDATE_DEBOUNCE_MS = 400;
+
 type PendingQuantityUpdate = {
   desiredQuantity: number;
+  serverQuantity: number;
   running: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  flushAfterFlight: boolean;
 };
 
 const getApiError = (error: unknown) => {
@@ -31,26 +40,28 @@ const getApiError = (error: unknown) => {
   }
   const { data } = error as { data?: { message?: string | string[] } };
   const message = data?.message;
-  return Array.isArray(message) ? message.join(", ") : message || "Vui lòng thử lại.";
+  return Array.isArray(message)
+    ? message.join(", ")
+    : message || "Vui lòng thử lại.";
 };
 
 const CartPage = () => {
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
   const {
     data: cart,
     isLoading,
+    isFetching,
     isError,
+    refetch,
   } = useGetMyCartQuery(undefined, { skip: !isAuthenticated });
   const { data: suggestedProducts = [] } = useGetSuggestTodayQuery();
-  const { data: topSoldProducts = [] } = useGetTopSoldProductsQuery(
-    undefined,
-    { skip: suggestedProducts.length > 0 },
-  );
-  const [removeCartItem, { isLoading: isRemoving }] =
-    useRemoveCartItemMutation();
-  const [updateCartItem, { isLoading: isUpdating }] =
-    useUpdateCartItemMutation();
+  const { data: topSoldProducts = [] } = useGetTopSoldProductsQuery(undefined, {
+    skip: suggestedProducts.length > 0,
+  });
+  const [removeCartItem] = useRemoveCartItemMutation();
+  const [updateCartItem] = useUpdateCartItemMutation();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [quantityOverrides, setQuantityOverrides] = useState<
     Record<string, number>
@@ -60,6 +71,7 @@ const CartPage = () => {
   const pendingQuantityUpdates = useRef(
     new Map<string, PendingQuantityUpdate>(),
   );
+  const requestedItemRefetch = useRef<string | null>(null);
 
   const items = cart?.items ?? [];
   const itemIds = useMemo(() => items.map((item) => String(item.id)), [items]);
@@ -85,30 +97,60 @@ const CartPage = () => {
   const selectedItems = items.filter((item) =>
     selectedIds.has(String(item.id)),
   );
-  const selectedTotal = selectedItems.reduce(
-    (total, item) => {
-      const quantity =
-        quantityOverrides[String(item.id)] ?? item.quantity;
-      return total + item.product_variant.price * quantity;
-    },
-    0,
-  );
+  const selectedTotal = selectedItems.reduce((total, item) => {
+    const quantity = quantityOverrides[String(item.id)] ?? item.quantity;
+    return total + item.product_variant.price * quantity;
+  }, 0);
   const allSelected = items.length > 0 && selectedItems.length === items.length;
-  const isBusy = isRemoving || isUpdating;
   const recommendations =
     suggestedProducts.length > 0 ? suggestedProducts : topSoldProducts;
 
+  useEffect(
+    () => () => {
+      for (const pending of pendingQuantityUpdates.current.values()) {
+        if (pending.timer) clearTimeout(pending.timer);
+      }
+      pendingQuantityUpdates.current.clear();
+    },
+    [],
+  );
+
   useEffect(() => {
-    if (!isAuthenticated || isLoading || selectionInitialized) return;
+    if (!isAuthenticated || isLoading || isFetching || selectionInitialized) {
+      return;
+    }
     const requestedId = new URLSearchParams(window.location.search).get(
       "selectedItem",
     );
-    const initialSelection = requestedId
-      ? items.filter((item) => String(item.id) === requestedId)
-      : items;
+    if (requestedId) {
+      const requestedItem = items.find(
+        (item) => String(item.id) === requestedId,
+      );
+      if (!requestedItem) {
+        if (requestedItemRefetch.current !== requestedId) {
+          requestedItemRefetch.current = requestedId;
+          void refetch();
+          return;
+        }
+        setSelectedIds(new Set());
+        setSelectionInitialized(true);
+        return;
+      }
+      setSelectedIds(new Set([String(requestedItem.id)]));
+      setSelectionInitialized(true);
+      return;
+    }
+    const initialSelection = items;
     setSelectedIds(new Set(initialSelection.map((item) => String(item.id))));
     setSelectionInitialized(true);
-  }, [isAuthenticated, isLoading, items, selectionInitialized]);
+  }, [
+    isAuthenticated,
+    isFetching,
+    isLoading,
+    items,
+    refetch,
+    selectionInitialized,
+  ]);
 
   const toggleItem = (itemId: string, checked: boolean) => {
     setSelectedIds((previous) => {
@@ -134,72 +176,112 @@ const CartPage = () => {
     setSelectedIds(checked ? new Set(itemIds) : new Set());
   };
 
-  const removeItem = async (itemId: string | number) => {
-    try {
-      await removeCartItem(String(itemId)).unwrap();
-      setSelectedIds((previous) => {
-        const next = new Set(previous);
-        next.delete(String(itemId));
-        return next;
-      });
-      setPendingDelete(null);
-      toast.success("Đã xóa sản phẩm khỏi giỏ hàng.");
-    } catch (error) {
-      toast.error(`Không thể xóa sản phẩm. ${getApiError(error)}`);
+  const patchCachedQuantity = (itemId: string | number, quantity: number) => {
+    dispatch(
+      cartApi.util.updateQueryData("getMyCart", undefined, (draft) => {
+        const item = draft?.items.find(
+          (entry) => String(entry.id) === String(itemId),
+        );
+        if (item) item.quantity = quantity;
+      }),
+    );
+  };
+
+  const runQuantityUpdate = (
+    key: string,
+    itemId: string | number,
+    pending: PendingQuantityUpdate,
+  ) => {
+    if (pending.running) {
+      pending.flushAfterFlight = true;
+      return;
     }
+
+    pending.running = true;
+    const requestedQuantity = pending.desiredQuantity;
+    void updateCartItem({
+      id: itemId,
+      quantity: requestedQuantity,
+      rollbackQuantity: pending.serverQuantity,
+    })
+      .unwrap()
+      .then(() => {
+        if (pendingQuantityUpdates.current.get(key) === pending) {
+          pending.serverQuantity = requestedQuantity;
+        }
+      })
+      .catch((error) => {
+        if (pendingQuantityUpdates.current.get(key) !== pending) return;
+
+        if (pending.desiredQuantity === requestedQuantity) {
+          patchCachedQuantity(itemId, pending.serverQuantity);
+          setQuantityOverrides((previous) => {
+            const next = { ...previous };
+            delete next[key];
+            return next;
+          });
+          pendingQuantityUpdates.current.delete(key);
+          toast.error(`Không thể cập nhật số lượng. ${getApiError(error)}`);
+          return;
+        }
+
+        patchCachedQuantity(itemId, pending.desiredQuantity);
+      })
+      .finally(() => {
+        if (pendingQuantityUpdates.current.get(key) !== pending) return;
+
+        pending.running = false;
+        if (pending.timer) {
+          if (pending.flushAfterFlight) {
+            clearTimeout(pending.timer);
+            pending.timer = null;
+            pending.flushAfterFlight = false;
+            runQuantityUpdate(key, itemId, pending);
+          }
+          return;
+        }
+
+        if (pending.desiredQuantity !== requestedQuantity) {
+          runQuantityUpdate(key, itemId, pending);
+          return;
+        }
+
+        pendingQuantityUpdates.current.delete(key);
+        setQuantityOverrides((previous) => {
+          const next = { ...previous };
+          delete next[key];
+          return next;
+        });
+      });
   };
 
   const queueQuantityUpdate = (
     itemId: string | number,
     quantity: number,
+    serverQuantity: number,
   ) => {
     const key = String(itemId);
-    const pending = pendingQuantityUpdates.current.get(key) ?? {
-      desiredQuantity: quantity,
-      running: false,
-    };
+    let pending = pendingQuantityUpdates.current.get(key);
+    if (!pending) {
+      pending = {
+        desiredQuantity: quantity,
+        serverQuantity,
+        running: false,
+        timer: null,
+        flushAfterFlight: false,
+      };
+      pendingQuantityUpdates.current.set(key, pending);
+    }
     pending.desiredQuantity = quantity;
-    pendingQuantityUpdates.current.set(key, pending);
-    if (pending.running) return;
-
-    pending.running = true;
-    void (async () => {
-      try {
-        while (pendingQuantityUpdates.current.get(key) === pending) {
-          const requestedQuantity = pending.desiredQuantity;
-          await updateCartItem({
-            id: itemId,
-            quantity: requestedQuantity,
-          }).unwrap();
-          if (pending.desiredQuantity === requestedQuantity) {
-            setQuantityOverrides((previous) => {
-              if (previous[key] !== requestedQuantity) return previous;
-              const next = { ...previous };
-              delete next[key];
-              return next;
-            });
-            break;
-          }
-        }
-      } catch (error) {
-        setQuantityOverrides((previous) => {
-          if (!(key in previous)) return previous;
-          const next = { ...previous };
-          delete next[key];
-          return next;
-        });
-        toast.error(`Không thể cập nhật số lượng. ${getApiError(error)}`);
-      } finally {
-        if (pendingQuantityUpdates.current.get(key) === pending) {
-          pendingQuantityUpdates.current.delete(key);
-        }
-      }
-    })();
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.timer = setTimeout(() => {
+      pending.timer = null;
+      runQuantityUpdate(key, itemId, pending);
+    }, QUANTITY_UPDATE_DEBOUNCE_MS);
   };
 
   const changeQuantity = (item: CartItemView, delta: number) => {
-    const currentQuantity =
-      quantityOverrides[String(item.id)] ?? item.quantity;
+    const currentQuantity = quantityOverrides[String(item.id)] ?? item.quantity;
     const quantity = currentQuantity + delta;
     if (quantity <= 0) {
       setPendingDelete(item);
@@ -214,19 +296,54 @@ const CartPage = () => {
       ...previous,
       [String(item.id)]: quantity,
     }));
-    queueQuantityUpdate(item.id, quantity);
+    patchCachedQuantity(item.id, quantity);
+    queueQuantityUpdate(item.id, quantity, item.quantity);
   };
 
-  const removeSelected = async () => {
+  const cancelPendingQuantityUpdate = (itemId: string | number) => {
+    const key = String(itemId);
+    const pending = pendingQuantityUpdates.current.get(key);
+    if (pending?.timer) clearTimeout(pending.timer);
+    pendingQuantityUpdates.current.delete(key);
+  };
+
+  const removeItem = (itemId: string | number) => {
+    cancelPendingQuantityUpdate(itemId);
+    setPendingDelete(null);
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      next.delete(String(itemId));
+      return next;
+    });
+    setQuantityOverrides((previous) => {
+      const next = { ...previous };
+      delete next[String(itemId)];
+      return next;
+    });
+
+    void removeCartItem(String(itemId))
+      .unwrap()
+      .then(() => toast.success("Đã xóa sản phẩm khỏi giỏ hàng."))
+      .catch((error) =>
+        toast.error(`Không thể xóa sản phẩm. ${getApiError(error)}`),
+      );
+  };
+
+  const removeSelected = () => {
     const ids = selectedItems.map((item) => String(item.id));
     if (!ids.length) return;
-    try {
-      await Promise.all(ids.map((id) => removeCartItem(id).unwrap()));
-      setSelectedIds(new Set());
-      toast.success(`Đã xóa ${ids.length} sản phẩm khỏi giỏ hàng.`);
-    } catch (error) {
-      toast.error(`Một số sản phẩm chưa thể xóa. ${getApiError(error)}`);
-    }
+    ids.forEach(cancelPendingQuantityUpdate);
+    setSelectedIds(new Set());
+    setQuantityOverrides((previous) => {
+      const next = { ...previous };
+      ids.forEach((id) => delete next[id]);
+      return next;
+    });
+    void Promise.all(ids.map((id) => removeCartItem(id).unwrap()))
+      .then(() => toast.success(`Đã xóa ${ids.length} sản phẩm khỏi giỏ hàng.`))
+      .catch((error) =>
+        toast.error(`Một số sản phẩm chưa thể xóa. ${getApiError(error)}`),
+      );
   };
 
   const buySelected = () => {
@@ -358,10 +475,7 @@ const CartPage = () => {
                             type="checkbox"
                             checked={isSelected}
                             onChange={(event) =>
-                              toggleItem(
-                                String(item.id),
-                                event.target.checked,
-                              )
+                              toggleItem(String(item.id), event.target.checked)
                             }
                             aria-label={`Chọn ${product.name}`}
                             className="h-4 w-4 shrink-0 accent-red-primary"
@@ -403,9 +517,8 @@ const CartPage = () => {
                           <button
                             type="button"
                             aria-label="Giảm số lượng"
-                            disabled={isRemoving}
                             onClick={() => changeQuantity(item, -1)}
-                            className="h-8 w-8 border border-gray-300 text-gray-600 disabled:opacity-50"
+                            className="h-8 w-8 border border-gray-300 text-gray-600"
                           >
                             −
                           </button>
@@ -415,10 +528,7 @@ const CartPage = () => {
                           <button
                             type="button"
                             aria-label="Tăng số lượng"
-                            disabled={
-                              isRemoving ||
-                              quantity >= item.product_variant.stock
-                            }
+                            disabled={quantity >= item.product_variant.stock}
                             onClick={() => changeQuantity(item, 1)}
                             className="h-8 w-8 border border-gray-300 text-gray-600 disabled:opacity-50"
                           >
@@ -433,9 +543,8 @@ const CartPage = () => {
                         </p>
                         <button
                           type="button"
-                          disabled={isBusy}
                           onClick={() => setPendingDelete(item)}
-                          className="text-center text-sm text-gray-600 hover:text-red-primary disabled:opacity-50 max-sm:col-start-2 max-sm:text-left"
+                          className="text-center text-sm text-gray-600 hover:text-red-primary max-sm:col-start-2 max-sm:text-left"
                         >
                           Xóa
                         </button>
@@ -465,7 +574,7 @@ const CartPage = () => {
                 </label>
                 <button
                   type="button"
-                  disabled={!selectedItems.length || isBusy}
+                  disabled={!selectedItems.length}
                   onClick={removeSelected}
                   className="text-gray-600 hover:text-red-primary disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -486,7 +595,7 @@ const CartPage = () => {
                 </div>
                 <button
                   type="button"
-                  disabled={!selectedItems.length || isBusy}
+                  disabled={!selectedItems.length}
                   onClick={buySelected}
                   className="rounded-sm bg-red-primary px-8 py-3 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -545,11 +654,10 @@ const CartPage = () => {
               </button>
               <button
                 type="button"
-                disabled={isRemoving}
                 onClick={() => removeItem(pendingDelete.id)}
-                className="rounded-sm bg-red-primary px-5 py-2 text-sm text-white disabled:opacity-50"
+                className="rounded-sm bg-red-primary px-5 py-2 text-sm text-white"
               >
-                {isRemoving ? "Đang xóa..." : "Đồng ý"}
+                Đồng ý
               </button>
             </div>
           </section>

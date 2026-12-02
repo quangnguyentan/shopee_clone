@@ -1,5 +1,5 @@
 {
-    "name": "spotify-clone",
+    "name": "shopee-clone",
     "version": "1.0.0",
     "description": "",
     "main": "index.js",
@@ -10,7 +10,9 @@
     "scripts": {
         "dev": "turbo run start:dev",
         "build": "turbo run build",
-        "lint": "turbo run lint"
+        "lint": "turbo run lint",
+        "kafka:up": "docker compose up -d zookeeper kafka",
+        "kafka:down": "docker compose stop kafka zookeeper"
     },
     "packageManager": "npm@11.4.1",
     "workspaces": [

@@ -48,7 +48,7 @@ export class CartController {
 
   @Delete('items/:id')
   @ApiAuthenticated()
-  removeItem(@Param('id') id: string, @CurrentUser() user) {
-    return this.service.removeItem(Number(id), user.userId);
+  removeItem(@Param('id', ParseIntPipe) id: number, @CurrentUser() user) {
+    return this.service.removeItem(id, user.userId);
   }
 }
