@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { LuShoppingCart } from "./Icon";
 import { useGetMyCartQuery } from "@/src/common/api/cart.api";
 import { formatCurrency } from "@/src/common/helper/formatCurrency";
@@ -11,6 +12,7 @@ import { useLanguage } from "@/src/lib/locale";
 import CustomHoverCard from "./CustomHoverCard";
 
 const HeaderCartMenu = () => {
+  const router = useRouter();
   const { t } = useLanguage();
   const isAuthenticated = useAppSelector(
     (state) => state.auth.isAuthenticated,
@@ -55,7 +57,7 @@ const HeaderCartMenu = () => {
         {t("pages.home.header.cart.empty")}
       </p>
       <Link
-        href="/"
+        href="/cart"
         className="rounded-sm bg-red-primary px-5 py-2 text-sm text-white hover:bg-red-600"
       >
         {t("pages.home.header.cart.view")}
@@ -121,16 +123,21 @@ const HeaderCartMenu = () => {
         <p className="text-xs text-gray-500">
           {items.length > visibleItems.length
             ? t("pages.home.header.cart.more-items", {
-                count: items.length - visibleItems.length,
-              })
+              count: items.length - visibleItems.length,
+            })
             : null}
         </p>
-        <Link
-          href="/cart"
+        <button
+          type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            router.push("/cart");
+          }}
           className="shrink-0 rounded-sm bg-red-primary px-4 py-2 text-xs text-white hover:bg-red-600"
         >
           {t("pages.home.header.cart.view")}
-        </Link>
+        </button>
       </div>
     </>
   );
@@ -144,9 +151,9 @@ const HeaderCartMenu = () => {
             "pages.home.header.cart.item-count",
             { count: productCount },
           )}`}
-          className="relative flex h-10 w-12 items-center justify-center text-white"
+          className="relative flex h-10 w-10 items-center justify-center text-white sm:w-12"
         >
-          <LuShoppingCart className="size-7" />
+          <LuShoppingCart className="size-6 sm:size-7" />
           {productCount > 0 && (
             <span className="absolute right-0 top-0 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-medium leading-4 text-red-primary">
               {productCount > 99 ? "99+" : productCount}

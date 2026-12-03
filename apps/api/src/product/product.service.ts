@@ -34,6 +34,7 @@ import type { ProductUpdatedEvent } from '@/kafka/kafka-topics';
 type ProductManager = { userId: number; role: 'admin' | 'seller' };
 
 interface BuyerProductFilters {
+  includeTotal?: boolean;
   minRating?: number;
   mallOnly?: boolean;
   discountedOnly?: boolean;
@@ -385,10 +386,16 @@ export class ProductService extends BaseService<Product> {
       'price-desc': ['p.price_min', 'DESC'],
     };
     const [sortColumn, sortDirection] = sortColumns[sort];
-    const [items, total] = await queryBuilder
-      .orderBy(sortColumn, sortDirection)
-      .addOrderBy('p.id', 'DESC')
-      .getManyAndCount();
+    queryBuilder.orderBy(sortColumn, sortDirection).addOrderBy('p.id', 'DESC');
+
+    let items: Product[];
+    let total: number;
+    if (filters.includeTotal === false) {
+      items = await queryBuilder.getMany();
+      total = 0;
+    } else {
+      [items, total] = await queryBuilder.getManyAndCount();
+    }
 
     return {
       items: items.map((p: any) => ({

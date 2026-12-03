@@ -27,7 +27,14 @@ export default function ProtectedLayout({
     }
 
     if (isAuthenticated && isAuthRoute) router.replace("/");
-  }, [bootstrapped, isAuthenticated, isAuthRoute, isProtectedRoute, router]);
+  }, [
+    bootstrapped,
+    isAuthenticated,
+    isAuthRoute,
+    isProtectedRoute,
+    pathname,
+    router,
+  ]);
 
   if (!bootstrapped) return <Loading />;
   if (

@@ -10,6 +10,7 @@ export const AUTH_EXCLUDE_PATHS = [
 
 export const AUTH_ROUTES = [
   "/buyer/login",
+  "/buyer/forgot-password",
   "/buyer/signup",
   "/buyer/verify-email",
 ];
@@ -17,6 +18,8 @@ export const PROTECTED_ROUTES = [
   "/profile",
   "/orders",
   "/cart",
+  "/user/account/profile",
+  "/user/purchase",
   "/user/notifications",
 ];
 

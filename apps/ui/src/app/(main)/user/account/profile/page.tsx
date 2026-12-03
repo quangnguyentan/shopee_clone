@@ -51,7 +51,8 @@ const ProfilePage = () => {
   const [gender, setGender] = useState<ProfileGender>("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [avatar, setAvatar] = useState("");
-  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const initializedUserId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -65,22 +66,65 @@ const ProfilePage = () => {
     }
   }, [user]);
 
+  useEffect(() => {
+    return () => {
+      if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+    };
+  }, [avatarPreview]);
+
+  const isDirty =
+    !!user &&
+    (name.trim() !== (user.name ?? "") ||
+      phone.trim() !== (user.phone ?? "") ||
+      gender !== (user.gender ?? "") ||
+      dateOfBirth !== (user.date_of_birth ?? "") ||
+      avatarFile !== null);
+
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!isDirty || !user) return;
     try {
-      await updateMyProfile({
+      let nextAvatar = avatar;
+      if (avatarFile) {
+        const formData = new FormData();
+        formData.append("files", avatarFile);
+        const assetBaseUrl = getEnv().NEXT_PUBLIC_ASSETS_URL.replace(/\/+$/, "");
+        const { data } = await axios.post<{ url: string }>(
+          `${assetBaseUrl}/assets/upload?type=avatars`,
+          formData,
+        );
+        if (!data.url) {
+          throw new Error("Dịch vụ ảnh không trả về đường dẫn ảnh.");
+        }
+        nextAvatar = data.url;
+      }
+
+      const updatedUser = await updateMyProfile({
         name: name.trim(),
         phone: phone.trim(),
         gender: gender || null,
         date_of_birth: dateOfBirth || null,
+        ...(avatarFile ? { avatar: nextAvatar } : {}),
       }).unwrap();
+      setName(updatedUser.name ?? "");
+      setPhone(updatedUser.phone ?? "");
+      setGender(updatedUser.gender ?? "");
+      setDateOfBirth(updatedUser.date_of_birth ?? "");
+      setAvatar(updatedUser.avatar ?? nextAvatar);
+      setAvatarFile(null);
+      setAvatarPreview(null);
       toast.success("Đã cập nhật hồ sơ.");
     } catch (error) {
-      toast.error(`Không thể cập nhật hồ sơ. ${getApiError(error)}`);
+      const apiMessage = getApiError(error);
+      const message =
+        apiMessage === "Vui lòng thử lại." && error instanceof Error
+          ? error.message
+          : apiMessage;
+      toast.error(`Không thể cập nhật hồ sơ. ${message}`);
     }
   };
 
-  const uploadAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
+  const selectAvatar = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -93,29 +137,8 @@ const ProfilePage = () => {
       return;
     }
 
-    setIsUploadingAvatar(true);
-    try {
-      const formData = new FormData();
-      formData.append("files", file);
-      const assetBaseUrl = getEnv().NEXT_PUBLIC_ASSETS_URL.replace(/\/+$/, "");
-      const { data } = await axios.post<{ url: string }>(
-        `${assetBaseUrl}/assets/upload?type=avatars`,
-        formData,
-      );
-      if (!data.url) throw new Error("Dịch vụ ảnh không trả về đường dẫn ảnh.");
-      await updateMyProfile({ avatar: data.url }).unwrap();
-      setAvatar(data.url);
-      toast.success("Đã cập nhật ảnh đại diện.");
-    } catch (error) {
-      const apiMessage = getApiError(error);
-      const message =
-        apiMessage === "Vui lòng thử lại." && error instanceof Error
-          ? error.message
-          : apiMessage;
-      toast.error(`Không thể tải ảnh đại diện. ${message}`);
-    } finally {
-      setIsUploadingAvatar(false);
-    }
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
   };
 
   if (!isAuthenticated) {
@@ -140,7 +163,7 @@ const ProfilePage = () => {
   return (
     <div className="mx-auto grid max-w-screen-xl gap-5 py-5 lg:grid-cols-[220px_minmax(0,1fr)]">
       <aside className="space-y-4">
-        <div className="flex items-center gap-3 border-b border-gray-200 pb-4">
+        <div         className="flex items-center gap-3 border-b border-gray-200 pb-4">
           <div className="relative h-12 w-12 overflow-hidden rounded-full bg-gray-200">
             {user?.avatar && (
               <Image
@@ -170,26 +193,29 @@ const ProfilePage = () => {
             </Link>
           </div>
         </div>
-        <nav aria-label="Tài khoản" className="space-y-2 text-sm">
-          <p className="px-2 py-1 font-medium text-gray-800">
+        <nav
+          aria-label="Tài khoản"
+          className="flex gap-2 overflow-x-auto text-sm lg:flex-col lg:space-y-2"
+        >
+          <p className="hidden px-2 py-1 font-medium text-gray-800 lg:block">
             Tài khoản của tôi
           </p>
           <Link
             href="/user/account/profile"
             aria-current="page"
-            className="block rounded-sm bg-red-50 px-3 py-2 text-red-primary"
+            className="shrink-0 rounded-sm bg-red-50 px-3 py-2 text-red-primary lg:block"
           >
             Hồ sơ
           </Link>
           <Link
             href="/user/purchase"
-            className="block rounded-sm px-3 py-2 text-gray-600 hover:bg-white"
+            className="shrink-0 rounded-sm px-3 py-2 text-gray-600 hover:bg-white lg:block"
           >
             Đơn mua
           </Link>
           <Link
             href="/cart"
-            className="block rounded-sm px-3 py-2 text-gray-600 hover:bg-white"
+            className="shrink-0 rounded-sm px-3 py-2 text-gray-600 hover:bg-white lg:block"
           >
             Giỏ hàng
           </Link>
@@ -213,7 +239,7 @@ const ProfilePage = () => {
         ) : (
           <form
             onSubmit={saveProfile}
-            className="grid gap-8 pt-7 md:grid-cols-[minmax(0,1fr)_230px]"
+            className="grid min-w-0 gap-8 pt-7 lg:grid-cols-[minmax(0,1fr)_230px]"
           >
             <div className="space-y-5">
               <label className="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
@@ -305,7 +331,7 @@ const ProfilePage = () => {
               <div className="sm:pl-[140px]">
                 <button
                   type="submit"
-                  disabled={isSaving || isUploadingAvatar}
+                  disabled={isSaving || !isDirty}
                   className="rounded-sm bg-red-primary px-8 py-2.5 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSaving ? "Đang lưu..." : "Lưu"}
@@ -313,11 +339,15 @@ const ProfilePage = () => {
               </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center border-t border-gray-200 pt-6 md:border-l md:border-t-0 md:pt-0">
+            <div className="flex flex-col items-center justify-center border-t border-gray-200 pt-6 lg:border-l lg:border-t-0 lg:pt-0">
               <div className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-gray-100 text-5xl text-gray-300">
-                {avatar ? (
+                {avatarPreview || avatar ? (
                   <Image
-                    src={getAssetUrl(avatar) ?? avatar}
+                    src={
+                      avatarPreview ??
+                      getAssetUrl(avatar) ??
+                      avatar
+                    }
                     alt="Ảnh đại diện"
                     fill
                     unoptimized
@@ -329,17 +359,17 @@ const ProfilePage = () => {
                 )}
               </div>
               <label className="mt-4 cursor-pointer rounded-sm border border-gray-300 px-5 py-2 text-sm text-gray-700 hover:border-red-primary hover:text-red-primary">
-                {isUploadingAvatar ? "Đang tải ảnh..." : "Chọn ảnh"}
+                {avatarFile ? "Đã chọn ảnh" : "Chọn ảnh"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png"
-                  disabled={isUploadingAvatar}
-                  onChange={uploadAvatar}
+                  disabled={isSaving}
+                  onChange={selectAvatar}
                   className="sr-only"
                 />
               </label>
               <p className="mt-4 text-center text-xs leading-5 text-gray-400">
-                Dung lượng tối đa 1 MB. Định dạng JPG, PNG.
+                Xem trước ảnh trước khi lưu. Tối đa 1 MB, JPG hoặc PNG.
               </p>
             </div>
           </form>

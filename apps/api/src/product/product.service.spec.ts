@@ -71,6 +71,44 @@ describe('ProductService seller ownership', () => {
 });
 
 describe('ProductService buyer product filters', () => {
+  it('skips the expensive total count when the buyer does not need pagination totals', async () => {
+    const queryBuilder: Record<string, jest.Mock> = {};
+    for (const method of [
+      'leftJoinAndSelect',
+      'leftJoin',
+      'where',
+      'select',
+      'take',
+      'skip',
+      'andWhere',
+      'orderBy',
+      'addOrderBy',
+    ]) {
+      queryBuilder[method] = jest.fn(() => queryBuilder);
+    }
+    queryBuilder.getMany = jest.fn().mockResolvedValue([
+      { id: '1', images: [] },
+    ]);
+    queryBuilder.getManyAndCount = jest.fn();
+
+    const service = new ProductService(
+      { createQueryBuilder: jest.fn(() => queryBuilder) } as unknown as Repository<Product>,
+      kafkaEvents,
+    );
+
+    const result = await service.findAllView(
+      { page: 1, limit: 12 },
+      undefined,
+      undefined,
+      undefined,
+      { includeTotal: false },
+    );
+
+    expect(queryBuilder.getMany).toHaveBeenCalledTimes(1);
+    expect(queryBuilder.getManyAndCount).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ total: 0, page: 1, limit: 12 });
+  });
+
   it('applies category and price filters before paginating buyer products', async () => {
     const queryBuilder: Record<string, jest.Mock> = {};
     for (const method of [

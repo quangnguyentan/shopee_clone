@@ -15,8 +15,8 @@ import {
 import Autoplay from "embla-carousel-autoplay";
 const HeroSection = () => {
   return (
-    <section className="flex items-center justify-center h-[235px]">
-      <div className="flex-6 ">
+    <section className="grid w-full gap-2 md:h-[235px] md:grid-cols-[2fr_1fr]">
+      <div className="min-w-0">
         <Carousel
           opts={{
             loop: true,
@@ -33,11 +33,15 @@ const HeroSection = () => {
                 <div>
                   <Card className="!border-none !p-0 m-0!">
                     <CardContent className="w-full !px-0">
-                      <Image
-                        src={slider_image1}
-                        alt="section_image"
-                        className="rounded-l-sm"
-                      />
+                      <div className="relative h-[150px] w-full overflow-hidden sm:h-[210px] md:h-[235px]">
+                        <Image
+                          src={slider_image1}
+                          alt="Ưu đãi nổi bật"
+                          fill
+                          sizes="(max-width: 768px) 100vw, 66vw"
+                          className="object-cover"
+                        />
+                      </div>
                     </CardContent>
                   </Card>
                 </div>
@@ -49,9 +53,25 @@ const HeroSection = () => {
           <CarouselDots />
         </Carousel>
       </div>
-      <div className="flex-3">
-        <Image src={img1} alt="section_image" className="rounded-r-sm" />
-        <Image src={img2} alt="section_image" className="rounded-r-sm" />
+      <div className="hidden min-w-0 grid-cols-1 gap-2 md:grid">
+        <div className="relative h-[113px] overflow-hidden">
+          <Image
+            src={img1}
+            alt="Ưu đãi mua sắm"
+            fill
+            sizes="34vw"
+            className="object-cover"
+          />
+        </div>
+        <div className="relative h-[113px] overflow-hidden">
+          <Image
+            src={img2}
+            alt="Ưu đãi nổi bật"
+            fill
+            sizes="34vw"
+            className="object-cover"
+          />
+        </div>
       </div>
     </section>
   );

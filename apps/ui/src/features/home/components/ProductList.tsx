@@ -12,6 +12,7 @@ import { useGetBuyerProductsQuery } from "@/src/common/api/product.api";
 const COLS = 6;
 const ROWS = 8;
 const PAGE_SIZE = COLS * ROWS;
+const HOME_PAGE_SIZE = 12;
 
 const ProductList = () => {
   const pathname = usePathname();
@@ -23,7 +24,8 @@ const ProductList = () => {
 
   const { data, isLoading } = useGetBuyerProductsQuery({
     page: pageNumber,
-    limit: PAGE_SIZE,
+    limit: isHome ? HOME_PAGE_SIZE : PAGE_SIZE,
+    includeTotal: !isHome,
   });
 
   const products = data?.items ?? [];
@@ -31,10 +33,6 @@ const ProductList = () => {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [pageNumber]);
-
-  if (isLoading) {
-    return <div className="py-10 text-center">Đang tải sản phẩm...</div>;
-  }
 
   return (
     <div
@@ -54,11 +52,25 @@ const ProductList = () => {
         </span>
       </div>
 
-      <div className="grid grid-cols-6 gap-4 px-4">
-        {products?.map((p) => (
-          <ProductCard key={p.id} product={p} />
-        ))}
-      </div>
+      {isLoading ? (
+        <div
+          aria-label="Đang tải sản phẩm"
+          className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4"
+        >
+          {Array.from({ length: HOME_PAGE_SIZE }).map((_, index) => (
+              <div
+                key={index}
+                className="aspect-[3/4] animate-pulse bg-white shadow-sm"
+              />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4">
+          {products?.map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
+        </div>
+      )}
 
       {isHome && (
         <div className="flex justify-center py-6">

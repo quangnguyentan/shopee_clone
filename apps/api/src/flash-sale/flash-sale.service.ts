@@ -93,6 +93,30 @@ export class FlashSaleService {
     };
   }
 
+  async getSchedule() {
+    const now = new Date();
+    const dayStart = new Date(now);
+    dayStart.setUTCHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+
+    return this.flashSaleRepo
+      .createQueryBuilder('sale')
+      .select([
+        'sale.id',
+        'sale.name',
+        'sale.start_time',
+        'sale.end_time',
+        'sale.banner_image',
+      ])
+      .where('sale.is_active = true')
+      .andWhere('sale.start_time < :dayEnd', { dayEnd })
+      .andWhere('sale.end_time > :dayStart', { dayStart })
+      .orderBy('sale.start_time', 'ASC')
+      .addOrderBy('sale.priority', 'DESC')
+      .getMany();
+  }
+
   async addItem(flashSaleId: number, dto: AddFlashSaleItemDto) {
     const sale = await this.flashSaleRepo.findOne({
       where: { id: flashSaleId },

@@ -63,26 +63,39 @@ const TopBar = () => {
                 width={20}
                 height={20}
               />
-              <span>{me?.name}</span>
+              <span className="max-w-24 truncate sm:max-w-none">{me?.name}</span>
             </div>
           }
           content={
             <div className="flex flex-col gap-2 text-sm">
-              {PROFILE_KEYS.map((l) => (
-                <span
-                  key={l.key}
-                  className="cursor-pointer hover:text-red-primary"
-                  onClick={async () => {
-                    if (l.logout) {
-                      await logout().unwrap();
-                    } else {
-                      push(l.href || "");
-                    }
-                  }}
-                >
-                  {t(l.labelId)}
-                </span>
-              ))}
+              {PROFILE_KEYS.map((l) => {
+                if (l.logout) {
+                  return (
+                    <button
+                      key={l.key}
+                      type="button"
+                      className="text-left hover:text-red-primary"
+                      onClick={async () => {
+                        await logout().unwrap();
+                      }}
+                    >
+                      {t(l.labelId)}
+                    </button>
+                  );
+                }
+
+                if (!l.href) return null;
+
+                return (
+                  <Link
+                    key={l.key}
+                    href={l.href}
+                    className="hover:text-red-primary"
+                  >
+                    {t(l.labelId)}
+                  </Link>
+                );
+              })}
             </div>
           }
           classNameContent="bg-white w-40"
@@ -92,8 +105,8 @@ const TopBar = () => {
   };
 
   return (
-    <div className="h-9 flex items-center justify-between">
-      <div className="flex items-center justify-center gap-4 text-white text-sm">
+    <div className="flex h-8 items-center justify-end sm:h-9 sm:justify-between">
+      <div className="hidden items-center justify-center gap-4 text-sm text-white lg:flex">
         {t("pages.home.topbar.seller-channel")}
         <div
           className="relative after:absolute after:content-[''] after:h-[14px] after:w-0 after:top-[calc(50%-7px)] 
@@ -118,7 +131,7 @@ const TopBar = () => {
           <FaInstagram size={16} />
         </div>
       </div>
-      <div className="flex items-center justify-center gap-4 text-white text-sm py-2">
+      <div className="flex items-center justify-center gap-2 py-1 text-xs text-white sm:gap-4 sm:py-2 sm:text-sm">
         <CustomHoverCard
           trigger={
             <button
@@ -127,13 +140,9 @@ const TopBar = () => {
               className="relative flex cursor-pointer items-center justify-center gap-1 text-white"
             >
               <IoIosNotificationsOutline size={22} />
-              <span>{t("pages.home.topbar.notifications")}</span>
-              {me && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-1 -top-0.5 size-2 rounded-full border border-red-primary bg-white"
-                />
-              )}
+              <span className="max-sm:hidden">
+                {t("pages.home.topbar.notifications")}
+              </span>
             </button>
           }
           content={
@@ -183,7 +192,7 @@ const TopBar = () => {
           }
           classNameContent="!w-[380px] !max-w-[calc(100vw-2rem)] !p-0 !m-0"
         />
-        <div className="flex items-center justify-center gap-1">
+        <div className="hidden items-center justify-center gap-1 sm:flex">
           <MdOutlineContactSupport size={20} />
           <span>{t("pages.home.topbar.support")}</span>
         </div>
@@ -191,12 +200,12 @@ const TopBar = () => {
           trigger={
             <div className="flex items-center justify-center gap-1 cursor-pointer">
               <GrLanguage size={16} />
-              <span>
+              <span className="max-sm:hidden">
                 {language === "vi"
                   ? t("pages.home.topbar.vietnamese")
                   : t("pages.home.topbar.english")}
               </span>
-              <IoIosArrowDown size={18} />
+              <IoIosArrowDown className="max-sm:hidden" size={18} />
             </div>
           }
           content={

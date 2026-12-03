@@ -11,12 +11,12 @@ const Home = () => {
   return (
     <div>
       <div className="space-y-6 w-full bg-white">
-        <div className="max-w-screen-xl mx-auto px-12 py-6 flex flex-col gap-8">
+        <div className="mx-auto flex max-w-screen-xl flex-col gap-6 px-3 py-4 sm:gap-8 sm:px-6 sm:py-6 lg:px-12">
           <HeroSection />
           <FeatureMenu />
         </div>
       </div>
-      <div className="max-w-screen-xl mx-auto px-12 flex flex-col space-y-4 py-4">
+      <div className="mx-auto flex max-w-screen-xl flex-col space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-4 lg:px-12">
         <div className="bg-white rounded-md w-full">
           <Categories />
         </div>

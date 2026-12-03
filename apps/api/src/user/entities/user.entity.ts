@@ -103,6 +103,28 @@ export class User extends BaseEntity {
   })
   last_verify_email_sent_at: Date | null;
 
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  password_reset_otp: string | null;
+
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+  })
+  password_reset_otp_expires_at: Date | null;
+
+  @Column({ type: 'smallint', default: 0 })
+  password_reset_otp_attempts: number;
+
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+  })
+  last_password_reset_sent_at: Date | null;
+
   @OneToOne(() => Shop, (shop) => shop.user)
   shop: Shop;
 

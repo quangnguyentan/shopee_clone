@@ -121,6 +121,7 @@ export class ProductController extends BaseController<Product> {
       query.max_price,
       {
         minRating: query.min_rating,
+        includeTotal: query.include_total,
         mallOnly: query.mall_only,
         discountedOnly: query.discounted_only,
         inStock: query.in_stock,

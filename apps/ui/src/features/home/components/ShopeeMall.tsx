@@ -8,6 +8,7 @@ import {
   CarouselPrevious,
 } from "@/src/components/shared/CarouselList";
 import { Card, CardContent } from "@/src/components/ui/card";
+import Link from "next/link";
 import truck from "@/src/assest/truck.png";
 import shield from "@/src/assest/shield.png";
 import return_image from "@/src/assest/return.png";
@@ -24,10 +25,15 @@ const ShopeeMall = () => {
 
   return (
     <div className="flex flex-col gap-2 px-2 bg-white">
-      <div className="flex items-center gap-6 px-4 pt-4">
-        <h3 className="text-red-secondary font-medium text-lg">SHOPEE MALL</h3>
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-4 sm:gap-6 sm:px-4">
+        <Link
+          href="/mall"
+          className="text-lg font-medium text-red-secondary hover:text-red-primary"
+        >
+          SHOPEE MALL
+        </Link>
 
-        <div className="flex items-center gap-4 text-sm text-gray-700">
+        <div className="hidden items-center gap-4 text-sm text-gray-700 md:flex">
           <span className="flex items-center gap-1">
             <Image src={return_image} alt="" className="w-4 h-4" />
             15 ngày trả hàng
@@ -42,14 +48,17 @@ const ShopeeMall = () => {
           </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-2 text-red-secondary cursor-pointer">
+        <Link
+          href="/mall"
+          className="ml-auto flex items-center gap-2 text-red-secondary"
+        >
           <span className="text-sm">Xem Tất Cả</span>
           <IoIosArrowForward size={14} />
-        </div>
+        </Link>
       </div>
 
       <div className="flex h-[460px]">
-        <div className="w-1/3 h-full">
+        <div className="hidden h-full w-1/3 md:block">
           <Image
             src={deal_banner}
             alt="deal_banner"
@@ -57,7 +66,7 @@ const ShopeeMall = () => {
           />
         </div>
 
-        <div className="h-full w-2/3">
+        <div className="h-full w-full md:w-2/3">
           <Carousel
             className="h-full"
             opts={{
@@ -71,30 +80,31 @@ const ShopeeMall = () => {
                   key={`page-${pageIndex}`}
                   className="h-full !basis-full !p-0"
                 >
-                  <div className="grid h-full grid-cols-4 grid-rows-2 gap-2 p-2">
+                  <div className="grid h-full grid-cols-2 grid-rows-4 gap-1 p-1 md:grid-cols-4 md:grid-rows-2 md:gap-2 md:p-2">
                     {page.map((shop) => (
-                      <Card
+                      <Link
                         key={shop.id}
-                        className="min-w-0 cursor-pointer gap-0 border-none p-0 shadow-none hover:shadow-md"
+                        href={`/shop/${shop.id}`}
+                        className="min-w-0"
+                        aria-label={`Xem cửa hàng ${shop.name}`}
                       >
-                        <CardContent className="flex h-full flex-col items-center gap-1 p-1">
-                          <div className="relative h-[170px] w-full overflow-hidden rounded-sm bg-white">
-                            <Image
-                              src={getAssetUrl(shop.logo) ?? ""}
-                              alt={shop.name}
-                              fill
-                              sizes="16vw"
-                              className="object-contain"
-                            />
-                          </div>
-                          <span
-                            className="line-clamp-2 min-h-10 text-center text-base leading-5 text-red-primary"
-                            dangerouslySetInnerHTML={{
-                              __html: shop.description ?? "",
-                            }}
-                          />
-                        </CardContent>
-                      </Card>
+                        <Card className="h-full gap-0 border-none p-0 shadow-none hover:shadow-md">
+                          <CardContent className="flex h-full flex-col items-center gap-1 p-1">
+                            <div className="relative h-20 w-full overflow-hidden rounded-sm bg-white sm:h-28 md:h-[170px]">
+                              <Image
+                                src={getAssetUrl(shop.logo) ?? ""}
+                                alt={shop.name}
+                                fill
+                                sizes="(max-width: 640px) 40vw, 16vw"
+                                className="object-contain"
+                              />
+                            </div>
+                            <span className="min-h-8 line-clamp-2 text-center text-xs leading-4 text-red-primary sm:min-h-10 sm:text-sm sm:leading-5 md:text-base">
+                              {shop.name}
+                            </span>
+                          </CardContent>
+                        </Card>
+                      </Link>
                     ))}
                   </div>
                 </CarouselItem>

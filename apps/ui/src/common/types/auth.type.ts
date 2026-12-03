@@ -58,6 +58,16 @@ export interface VerifyEmailRequest {
   otp: string;
 }
 
+export interface RequestPasswordResetRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  otp: string;
+  newPassword: string;
+}
+
 export interface ResendVerificationResponse {
   success?: true;
   cooldown: number;

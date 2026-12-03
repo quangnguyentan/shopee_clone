@@ -3,8 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { MapPin, MessageCircle, Package, Send, Star, Users, X } from "lucide-react";
+import { MapPin, Package, Star, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useGetShopByIdQuery } from "@/src/common/api/shop.api";
 import {
@@ -13,15 +12,12 @@ import {
   useGetShopFollowStatusQuery,
   useUnfollowShopMutation,
 } from "@/src/common/api/shop-follow.api";
-import {
-  useGetShopChatMessagesQuery,
-  useSendShopChatMessageMutation,
-} from "@/src/common/api/chat-message.api";
 import { useGetMeQuery } from "@/src/common/api/user.api";
 import { useGetProductsByShopQuery } from "@/src/common/api/product.api";
 import { useAppSelector } from "@/src/common/hooks/useAppSelector";
 import { getAssetUrl } from "@/src/lib/assets";
 import ProductCard from "@/src/features/home/components/ProductCard";
+import ShopChatButton from "@/src/features/shop/components/ShopChatButton";
 
 const ShopPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -39,27 +35,10 @@ const ShopPage = () => {
   const { data: profile } = useGetMeQuery(undefined, {
     skip: !isAuthenticated,
   });
+  const canInteract = isAuthenticated && profile?.role === "buyer";
   const [followShop, { isLoading: isFollowing }] = useFollowShopMutation();
   const [unfollowShop, { isLoading: isUnfollowing }] =
     useUnfollowShopMutation();
-  const [chatOpen, setChatOpen] = useState(false);
-  const [message, setMessage] = useState("");
-  const chatEndRef = useRef<HTMLDivElement>(null);
-  const canInteract = isAuthenticated && profile?.role === "buyer";
-  const {
-    data: messages = [],
-    isLoading: areMessagesLoading,
-    isError: isChatError,
-  } = useGetShopChatMessagesQuery(id, {
-    skip: !canInteract || !chatOpen,
-    pollingInterval: chatOpen ? 5000 : 0,
-  });
-  const [sendMessage, { isLoading: isSending }] =
-    useSendShopChatMessageMutation();
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
 
   const followerCount =
     followStatus?.follower_count ??
@@ -89,32 +68,6 @@ const ShopPage = () => {
       }
     } catch {
       toast.error("Không thể cập nhật theo dõi. Vui lòng thử lại.");
-    }
-  };
-
-  const openChat = () => {
-    if (!isAuthenticated) {
-      router.push(
-        `/buyer/login?redirect=${encodeURIComponent(`/shop/${id}`)}`,
-      );
-      return;
-    }
-    if (!canInteract) {
-      toast.error("Chỉ tài khoản người mua mới có thể nhắn tin cho cửa hàng.");
-      return;
-    }
-    setChatOpen(true);
-  };
-
-  const submitMessage = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmedMessage = message.trim();
-    if (!trimmedMessage) return;
-    try {
-      await sendMessage({ shopId: id, message: trimmedMessage }).unwrap();
-      setMessage("");
-    } catch {
-      toast.error("Không thể gửi tin nhắn. Vui lòng thử lại.");
     }
   };
 
@@ -164,7 +117,14 @@ const ShopPage = () => {
               <h1 className="truncate text-xl font-medium text-gray-800 sm:text-2xl">
                 {shop.name}
               </h1>
-              <p className="mt-1 text-sm text-gray-500">Cửa hàng Shopee</p>
+              <p className="mt-1 flex items-center gap-2 text-sm text-gray-500">
+                {shop.is_mall && (
+                  <span className="bg-red-primary px-1.5 py-0.5 text-[10px] font-medium text-white">
+                    SHOPEE MALL
+                  </span>
+                )}
+                Cửa hàng Shopee
+              </p>
               {shop.province_name && (
                 <p className="mt-2 flex items-center gap-1 text-sm text-gray-500">
                   <MapPin aria-hidden="true" className="size-4" />
@@ -175,14 +135,11 @@ const ShopPage = () => {
           </div>
 
           <div className="flex flex-wrap gap-3 sm:justify-end">
-            <button
-              type="button"
-              onClick={openChat}
-              className="inline-flex items-center gap-2 rounded-sm border border-red-primary px-5 py-2.5 text-sm text-red-primary hover:bg-red-50"
-            >
-              <MessageCircle aria-hidden="true" className="size-4" />
-              Chat ngay
-            </button>
+            <ShopChatButton
+              shopId={id}
+              shopName={shop.name}
+              className="px-5 py-2.5"
+            />
             <button
               type="button"
               onClick={handleFollow}
@@ -243,86 +200,6 @@ const ShopPage = () => {
         )}
       </section>
 
-      {chatOpen && (
-        <section
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="shop-chat-title"
-          className="fixed bottom-4 right-4 z-40 flex h-[min(520px,calc(100vh-2rem))] w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden rounded-sm bg-white shadow-2xl"
-        >
-          <header className="flex items-center justify-between bg-red-primary px-4 py-3 text-white">
-            <div className="min-w-0">
-              <h2 id="shop-chat-title" className="truncate font-medium">
-                Chat với {shop.name}
-              </h2>
-              <p className="text-xs text-white/80">Tin nhắn trực tiếp đến shop</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setChatOpen(false)}
-              aria-label="Đóng cửa sổ chat"
-              className="rounded p-1 hover:bg-white/15"
-            >
-              <X aria-hidden="true" className="size-5" />
-            </button>
-          </header>
-          <div className="flex-1 space-y-3 overflow-y-auto bg-gray-50 p-4">
-            {areMessagesLoading && (
-              <p className="text-center text-xs text-gray-500">
-                Đang tải tin nhắn...
-              </p>
-            )}
-            {isChatError && (
-              <p role="alert" className="text-center text-xs text-red-primary">
-                Không thể tải cuộc trò chuyện.
-              </p>
-            )}
-            {!areMessagesLoading && !messages.length && !isChatError && (
-              <p className="pt-8 text-center text-sm text-gray-500">
-                Hãy gửi tin nhắn đầu tiên cho cửa hàng.
-              </p>
-            )}
-            {messages.map((entry) => {
-              const isOwnMessage = entry.sender.id === String(profile?.id);
-              return (
-                <div
-                  key={entry.id}
-                  className={`flex ${isOwnMessage ? "justify-end" : "justify-start"}`}
-                >
-                  <p
-                    className={`max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-3 py-2 text-sm ${
-                      isOwnMessage
-                        ? "bg-red-primary text-white"
-                        : "bg-white text-gray-800 shadow-sm"
-                    }`}
-                  >
-                    {entry.message}
-                  </p>
-                </div>
-              );
-            })}
-            <div ref={chatEndRef} />
-          </div>
-          <form onSubmit={submitMessage} className="flex gap-2 border-t p-3">
-            <input
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-              maxLength={2000}
-              aria-label="Tin nhắn"
-              placeholder="Nhập tin nhắn..."
-              className="min-w-0 flex-1 rounded-sm border border-gray-300 px-3 py-2 text-sm outline-none focus:border-red-primary"
-            />
-            <button
-              type="submit"
-              aria-label="Gửi tin nhắn"
-              disabled={!message.trim() || isSending}
-              className="rounded-sm bg-red-primary px-3 text-white disabled:opacity-50"
-            >
-              <Send aria-hidden="true" className="size-4" />
-            </button>
-          </form>
-        </section>
-      )}
     </main>
   );
 };

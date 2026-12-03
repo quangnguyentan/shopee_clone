@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@/src/components/ui/button";
+import Link from "next/link";
 import {
   Card,
   CardAction,
@@ -126,7 +126,7 @@ const LoginCard = () => {
   }
 
   return (
-    <Card className="w-full max-w-[25rem] absolute top-1/2 right-0 -translate-y-1/2 shadow-lg bg-white rounded-sm">
+    <Card className="relative my-auto w-full max-w-[25rem] rounded-sm bg-white shadow-lg lg:absolute lg:right-0 lg:top-1/2 lg:-translate-y-1/2">
       <CardHeader className="flex items-center justify-center">
         <CardTitle className="text-xl font-medium">
           {t("pages.auth.login.title")}
@@ -187,16 +187,19 @@ const LoginCard = () => {
             <CardFooter className="flex-col gap-4 !p-0">
               <IconButton
                 busy={isLoading}
-                type={!isFormValid ? "button" : "submit"}
+                type="submit"
                 className={`w-full bg-red-primary !py-0.5 !rounded-sm text-white uppercase !px-0 ${
                   !isFormValid ? "cursor-not-allowed opacity-70" : ""
                 }`}
               >
                 {t("pages.auth.login.button-login")}
               </IconButton>
-              <span className="text-start w-full text-xs text-blue-primary cursor-pointer">
+              <Link
+                href="/buyer/forgot-password"
+                className="w-full cursor-pointer text-start text-xs text-blue-primary hover:underline"
+              >
                 {t("pages.auth.login.forgot-password.title")}
-              </span>
+              </Link>
               <div className="flex items-center w-full gap-4 justify-center">
                 <div className="flex-1 bg-gray-primary w-full h-[1px]"></div>
                 <span className="text-[12px] text-gray-500/40 uppercase font-medium">

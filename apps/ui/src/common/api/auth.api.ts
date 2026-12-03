@@ -16,8 +16,10 @@ import type {
   QRLoginStatus,
   RegisterRequest,
   RegisterResponse,
+  RequestPasswordResetRequest,
   RequestPasswordChangeResponse,
   ResendVerificationResponse,
+  ResetPasswordRequest,
   Setup2FAResponse,
   Verify2FAActionRequest,
   VerifyEmailRequest,
@@ -115,6 +117,23 @@ export const authApi = baseApi
         }),
         invalidatesTags: ["Auth"],
       }),
+      requestPasswordReset: builder.mutation<
+        MessageResponse,
+        RequestPasswordResetRequest
+      >({
+        query: (body) => ({
+          url: "auth/password-reset/request",
+          method: "POST",
+          data: body,
+        }),
+      }),
+      resetPassword: builder.mutation<MessageResponse, ResetPasswordRequest>({
+        query: (body) => ({
+          url: "auth/password-reset/confirm",
+          method: "POST",
+          data: body,
+        }),
+      }),
       setup2FA: builder.mutation<Setup2FAResponse, { userId: string }>({
         query: (body) => ({
           url: "auth/2fa/setup",
@@ -204,6 +223,8 @@ export const {
   useGetQRLoginStatusQuery,
   useResendVerifyEmailMutation,
   useVerifyEmailOtpMutation,
+  useRequestPasswordResetMutation,
+  useResetPasswordMutation,
   useSetup2FAMutation,
   useVerify2FAMutation,
   useRequestChangePasswordMutation,

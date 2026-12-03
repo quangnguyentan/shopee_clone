@@ -19,6 +19,8 @@ import { formatCurrency } from "@/src/common/helper/formatCurrency";
 import { formatSold } from "@/src/common/helper/formatSold";
 import { createShopeeSlug } from "@/src/lib/utils";
 import ProductCard from "@/src/features/home/components/ProductCard";
+import ShopChatButton from "@/src/features/shop/components/ShopChatButton";
+import { Store } from "lucide-react";
 
 interface BuyerProductDetailProps {
   productId: string;
@@ -239,7 +241,7 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
   }
 
   return (
-    <main className="mx-auto max-w-[1240px] space-y-5 px-4 py-5 sm:px-6">
+    <main className="mx-auto min-w-0 max-w-[1240px] space-y-5 px-4 py-5 sm:px-6">
       <nav
         aria-label="Breadcrumb"
         className="flex flex-wrap items-center gap-2 text-xs text-gray-500"
@@ -272,7 +274,7 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
         <span className="line-clamp-1 text-gray-700">{product.name}</span>
       </nav>
 
-      <section className="grid gap-6 bg-white p-4 md:grid-cols-[minmax(280px,420px)_minmax(0,1fr)] md:gap-8 md:p-6">
+      <section className="grid min-w-0 gap-6 bg-white p-4 lg:grid-cols-[minmax(280px,420px)_minmax(0,1fr)] lg:gap-8 lg:p-6">
         <div className="min-w-0">
           <div className="relative mx-auto aspect-square w-full max-w-[420px] overflow-hidden bg-white">
             {currentImageUrl ? (
@@ -303,11 +305,10 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
                     type="button"
                     onClick={() => setSelectedImage(index)}
                     aria-label={`Xem ảnh ${index + 1}`}
-                    className={`relative aspect-square overflow-hidden border-2 ${
-                      selectedImage === index
-                        ? "border-red-primary"
-                        : "border-transparent"
-                    }`}
+                    className={`relative aspect-square overflow-hidden border-2 ${selectedImage === index
+                      ? "border-red-primary"
+                      : "border-transparent"
+                      }`}
                   >
                     {thumbnail && (
                       <Image
@@ -440,11 +441,10 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
                             },
                           })
                         }
-                        className={`w-full min-h-[40px] border bg-white px-2 py-1 text-sm truncate transition-colors ${
-                          selected
-                            ? "border-red-primary text-red-primary shadow-[inset_0_0_0_1px_#ee4d2d]"
-                            : "border-gray-200 text-gray-700 hover:border-red-primary"
-                        }`}
+                        className={`w-full min-h-[40px] border bg-white px-2 py-1 text-sm truncate transition-colors ${selected
+                          ? "border-red-primary text-red-primary shadow-[inset_0_0_0_1px_#ee4d2d]"
+                          : "border-gray-200 text-gray-700 hover:border-red-primary"
+                          }`}
                       >
                         {option.label}
                       </button>
@@ -558,12 +558,27 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
               </p>
             </div>
           </div>
-          <Link
-            href={`/shop/${product.shop.id}`}
-            className="border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:border-red-primary hover:text-red-primary"
-          >
-            Xem cửa hàng
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={`/shop/${product.shop.id}`}
+              className="border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:border-red-primary hover:text-red-primary flex items-center gap-2"
+            >
+              <Store size={16} />
+              <span>
+                Xem shop
+              </span>
+            </Link>
+            <ShopChatButton
+              shopId={product.shop.id}
+              shopName={product.shop.name}
+              productContext={{
+                name: product.name,
+                imageUrl: currentImageUrl,
+                price,
+              }}
+              className="border-0 bg-red-primary px-4 py-2 text-white hover:bg-red-600"
+            />
+          </div>
         </section>
       )}
 
@@ -595,7 +610,7 @@ const BuyerProductDetail = ({ productId }: BuyerProductDetailProps) => {
         </h2>
         {product.description ? (
           <div
-            className="product-description whitespace-pre-wrap text-sm leading-7 text-gray-700"
+            className="product-description max-w-full break-words whitespace-pre-wrap text-sm leading-7 text-gray-700 [overflow-wrap:anywhere]"
             dangerouslySetInnerHTML={{ __html: product.description }}
           />
         ) : (

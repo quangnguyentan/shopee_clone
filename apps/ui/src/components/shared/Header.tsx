@@ -66,18 +66,23 @@ const Header = () => {
     if (location.includes("/buyer/signup")) {
       return t("pages.auth.header.register.title");
     }
+    if (location.includes("/buyer/forgot-password")) {
+      return t("pages.auth.forgot-password.title");
+    }
     return t("pages.auth.header.verify.title");
   })();
 
   if (isAuthRoute) {
     return (
       <header>
-        <div className="h-20 px-6 lg:px-24 max-w-screen-xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            {logo}
-            <h1 className="text-2xl font-normal">{renderTitle}</h1>
+        <div className="mx-auto flex h-20 max-w-screen-xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-24">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            <div className="translate-y-1">{logo}</div>
+            <h1 className="truncate text-base font-normal sm:text-2xl">
+              {renderTitle}
+            </h1>
           </div>
-          <span className="text-red-primary">
+          <span className="hidden shrink-0 text-sm text-red-primary sm:inline sm:text-base">
             {t("pages.auth.header.you-need-to-help.title")}
           </span>
         </div>
@@ -86,16 +91,21 @@ const Header = () => {
   }
 
   return (
-    <div className="bg-red-gradient fixed w-full z-50">
-      <header className="h-[119px] px-12 max-w-screen-xl mx-auto flex flex-col">
-        <TopBar />
+    <div className="fixed inset-x-0 top-0 z-50 bg-red-gradient">
+      <header className="mx-auto flex h-[100px] max-w-screen-xl flex-col px-3 sm:h-[119px] sm:px-6 lg:px-12">
+        <div className="flex h-10 items-center sm:h-9">
+          <div className="translate-y-1 sm:hidden">{logo}</div>
+          <div className="flex-1">
+            <TopBar />
+          </div>
+        </div>
 
-        <div className="flex items-center justify-between h-full gap-8">
-          <div className="flex-[1.5]">{logo}</div>
+        <div className="flex min-h-0 flex-1 min-w-0 items-center gap-2 sm:justify-between sm:gap-8">
+          <div className="hidden translate-y-1 sm:block sm:flex-[1.5]">{logo}</div>
 
           {/* SEARCH */}
           <div
-            className="flex-7 flex flex-col gap-1 translate-y-1"
+            className="min-w-0 flex-1 sm:flex-[7] sm:translate-y-1"
             ref={containerRef}
           >
             <div className="relative w-full">
@@ -107,12 +117,13 @@ const Header = () => {
                 }}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                 placeholder={t("pages.home.header.search.placeholder")}
-                className="bg-white rounded-sm py-5 px-3 w-full pr-20"
+                className="w-full rounded-sm bg-white py-4 pl-2 pr-12 text-xs sm:px-3 sm:py-5 sm:pr-20 sm:text-sm"
               />
 
               <Button
                 onClick={() => handleSearch()}
-                className="absolute right-1 top-1/2 -translate-y-1/2 bg-red-primary w-16 h-9 rounded-sm"
+                aria-label={t("pages.home.header.search.placeholder")}
+                className="absolute right-1 top-1/2 h-8 w-9 -translate-y-1/2 rounded-sm bg-red-primary sm:h-9 sm:w-16"
               >
                 <CiSearch color="white" size={18} />
               </Button>
@@ -144,7 +155,7 @@ const Header = () => {
               )}
             </div>
 
-            <div className="flex gap-3 text-white text-xs">
+            <div className="hidden gap-3 text-xs text-white sm:flex">
               {topKeywords.slice(0, 5).map((item) => (
                 <span
                   key={item.keyword}
@@ -157,7 +168,7 @@ const Header = () => {
             </div>
           </div>
 
-          <div className="flex-1 flex items-center justify-center">
+          <div className="flex w-10 shrink-0 items-center justify-center sm:w-auto sm:flex-1">
             <HeaderCartMenu />
           </div>
         </div>

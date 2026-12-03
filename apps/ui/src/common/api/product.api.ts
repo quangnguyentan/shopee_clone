@@ -36,6 +36,7 @@ export const productApi = baseApi
         {
           page?: number;
           limit?: number;
+          includeTotal?: boolean;
           categoryId?: number;
           minPrice?: number;
           maxPrice?: number;
@@ -55,6 +56,7 @@ export const productApi = baseApi
             ? {
                 page: params.page,
                 limit: params.limit,
+                include_total: params.includeTotal,
                 category_id: params.categoryId,
                 min_price: params.minPrice,
                 max_price: params.maxPrice,

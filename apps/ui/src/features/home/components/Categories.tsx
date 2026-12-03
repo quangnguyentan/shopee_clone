@@ -36,7 +36,7 @@ const Categories = () => {
         {isLoading
           ? Array.from({ length: 2 }).map((_, pageIndex) => (
               <CarouselItem key={pageIndex} className="p-0">
-                <div className="grid grid-cols-10 grid-rows-2">
+                <div className="grid grid-cols-5 grid-rows-4 sm:grid-cols-10 sm:grid-rows-2">
                   {Array.from({ length: 20 }).map((_, i) => (
                     <CategorySkeleton key={i} />
                   ))}
@@ -45,7 +45,7 @@ const Categories = () => {
             ))
           : pages.map((page, pageIndex) => (
               <CarouselItem key={pageIndex} className="!p-0">
-                <div className="grid grid-cols-10 grid-rows-2">
+                <div className="grid grid-cols-5 grid-rows-4 sm:grid-cols-10 sm:grid-rows-2">
                   {page.map((category) => (
                     <CategoryItem key={category.id} category={category} />
                   ))}

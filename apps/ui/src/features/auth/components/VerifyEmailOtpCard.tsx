@@ -32,7 +32,7 @@ export const VerifyEmailOtpCard = ({ email }: { email: string }) => {
     toast.promise(verifyOtp({ email, otp }).unwrap(), {
       loading: "Verifying OTP...",
       success: () => {
-        replace("/");
+        replace("/buyer/login");
         return "Email verified successfully";
       },
       error: (err) => err?.data?.message || "Invalid or expired OTP",
@@ -57,7 +57,7 @@ export const VerifyEmailOtpCard = ({ email }: { email: string }) => {
   };
 
   return (
-    <Card className="w-full max-w-[25rem] absolute top-1/2 right-0 -translate-y-1/2 shadow-lg bg-white rounded-sm">
+    <Card className="relative my-auto w-full max-w-[25rem] rounded-sm bg-white shadow-lg lg:absolute lg:right-0 lg:top-1/2 lg:-translate-y-1/2">
       <CardHeader>
         <CardTitle className="text-xl font-medium">Verify your email</CardTitle>
       </CardHeader>
@@ -72,6 +72,7 @@ export const VerifyEmailOtpCard = ({ email }: { email: string }) => {
           onChange={(e) => setOtp(e.target.value)}
           placeholder="Enter OTP"
           maxLength={6}
+          className="px-3"
         />
 
         <Button
