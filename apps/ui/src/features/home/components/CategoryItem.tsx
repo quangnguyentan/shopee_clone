@@ -2,13 +2,11 @@ import { Category } from "@/src/common/types/category.type";
 import { Card, CardContent } from "@/src/components/ui/card";
 import Image from "next/image";
 import { getAssetUrl } from "@/src/lib/assets";
-import { useNavigate } from "@/src/common/constants/navigate.constant";
 import { createShopeeSlug } from "@/src/lib/utils";
 import Link from "next/link";
 
 export const CategoryItem = ({ category }: { category: Category }) => {
   const imageUrl = getAssetUrl(category.imageUrl ?? undefined);
-  const { push } = useNavigate();
   const categoryUrl = createShopeeSlug(
     category.name,
     "cat",
@@ -18,10 +16,9 @@ export const CategoryItem = ({ category }: { category: Category }) => {
     <Link href={`/${categoryUrl}`}>
       <Card className="border-none shadow-none !p-0">
         <CardContent
-          className="flex flex-col items-center justify-center h-40 gap-3 
-        border border-gray-100 hover:shadow-md cursor-pointer !p-0"
+          className="flex h-[120px] cursor-pointer flex-col items-center justify-center gap-2 border border-gray-100 !p-0 hover:shadow-md sm:h-40 sm:gap-3"
         >
-          <div className="w-20 h-20 rounded-full overflow-hidden bg-gray-100">
+          <div className="size-14 overflow-hidden rounded-full bg-gray-100 sm:size-20">
             {imageUrl ? (
               <Image
                 src={imageUrl}
@@ -34,7 +31,7 @@ export const CategoryItem = ({ category }: { category: Category }) => {
             ) : null}
           </div>
 
-          <p className="text-sm text-center line-clamp-2 px-1 h-10">
+          <p className="h-8 line-clamp-2 px-1 text-center text-xs sm:h-10 sm:text-sm">
             {category.name}
           </p>
         </CardContent>

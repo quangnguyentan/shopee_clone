@@ -18,6 +18,8 @@ import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './guards/auth.guard';
 import { Verify2FAActionDto } from './dto/verify-2fa-action.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Auth } from '@/common/decorators/auth.decorator';
 import { AuthGuard } from '@nestjs/passport';
 import { SuperAdminGuard } from './guards/supper-admin.guard';
@@ -113,6 +115,21 @@ export class AuthController {
   @Post('register') register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
+
+  @Post('password-reset/request')
+  requestPasswordReset(@Body() dto: RequestPasswordResetDto) {
+    return this.authService.requestPasswordReset(dto.email);
+  }
+
+  @Post('password-reset/confirm')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(
+      dto.email,
+      dto.otp,
+      dto.newPassword,
+    );
+  }
+
   @Post(':scope/login')
   @ApiParam({
     name: 'scope',

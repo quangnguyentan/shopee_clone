@@ -30,7 +30,7 @@ export const useShopeeLogo = () => {
   const logo = useMemo(() => {
     return (
       <div
-        className="w-40 h-16 object-cover cursor-pointer"
+        className="h-10 w-16 cursor-pointer object-cover sm:h-16 sm:w-40"
         onClick={() => push("/")}
       >
         <svg

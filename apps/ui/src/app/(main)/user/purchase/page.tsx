@@ -148,7 +148,7 @@ const PurchasePage = () => {
   }
 
   return (
-    <section className="space-y-4">
+    <section className="min-w-0 space-y-4">
       {reviewTarget && (
         <ProductReviewModal
           key={reviewTarget.orderItemId}
@@ -267,7 +267,7 @@ const PurchasePage = () => {
           </div>
         </div>
       )}
-      <header className="bg-white px-5 pt-4">
+      <header className="bg-white px-3 pt-4 sm:px-5">
         <h1 className="text-lg font-medium text-gray-800">
           {t("pages.purchase.title")}
         </h1>
@@ -317,7 +317,7 @@ const PurchasePage = () => {
           <div className="space-y-3">
             {data.items.map((order) => (
               <article key={order.id} className="bg-white">
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-4">
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-3 py-4 sm:px-5">
                   <div>
                     <p className="text-sm font-medium text-gray-800">
                       {t("pages.purchase.order-number", {
@@ -342,7 +342,7 @@ const PurchasePage = () => {
                 <div className="divide-y divide-gray-100">
                   {order.shop_orders.map((shopOrder) => (
                     <section key={shopOrder.id}>
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm text-gray-700">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm text-gray-700 sm:px-5">
                         <div className="flex items-center gap-2">
                           <span aria-hidden="true">▣</span>
                           <span>{shopOrder.shop_name}</span>
@@ -371,7 +371,7 @@ const PurchasePage = () => {
                       {(shopOrder.shippings ?? []).map((shipment) => (
                         <div
                           key={shipment.id}
-                          className="px-5 pb-3 text-xs text-gray-500"
+                          className="px-3 pb-3 text-xs text-gray-500 sm:px-5"
                         >
                           {shipment.carrier
                             ? `${t("pages.purchase.shipping.carrier")}: ${shipment.carrier}`
@@ -386,7 +386,7 @@ const PurchasePage = () => {
                         return (
                           <div
                             key={item.id}
-                            className="flex items-center gap-3 px-5 py-3"
+                            className="flex items-center gap-3 px-3 py-3 sm:px-5"
                           >
                             <div className="relative h-16 w-16 shrink-0 border border-gray-100 bg-gray-50">
                               {imageUrl && (
@@ -460,7 +460,7 @@ const PurchasePage = () => {
                   ))}
                 </div>
 
-                <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-4">
+                <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-3 py-4 sm:px-5">
                   <span className="text-sm text-gray-500">
                     {t("pages.purchase.payment-status", {
                       status:

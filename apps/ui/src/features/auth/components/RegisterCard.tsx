@@ -23,6 +23,8 @@ import { useMemo, useState, useTransition } from "react";
 import { DialogBox } from "@/src/components/shared/Dialog";
 import { toast } from "sonner";
 import { useRegisterMutation } from "@/src/common/api/auth.api";
+import { Mail, Send, ShieldCheck } from "lucide-react";
+import { AUTH_ERROR } from "@/src/common/constants/errors";
 import {
   loginWithFacebook,
   loginWithGoogle,
@@ -51,7 +53,10 @@ const RegisterCard = () => {
   const isFormValid = form.formState.isValid;
 
   const onSubmit = (values: z.infer<typeof registerSchema>) => {
-    if (!isOpenDialog) return;
+    if (!isOpenDialog) {
+      setIsOpenDialog(true);
+      return;
+    }
 
     startTransition(async () => {
       try {
@@ -61,7 +66,19 @@ const RegisterCard = () => {
 
         push(`/buyer/verify-email?email=${values.email}`);
       } catch (err: any) {
-        toast.error(err?.data?.message || "Register failed");
+        const code = err?.data?.code;
+        if (
+          code === AUTH_ERROR.EMAIL_EXISTS ||
+          code === AUTH_ERROR.USER_ALREADY_EXISTS
+        ) {
+          toast.error(t("pages.auth.register.fail.email-exists"));
+          return;
+        }
+        if (code === AUTH_ERROR.PHONE_EXISTS) {
+          toast.error(t("pages.auth.register.fail.phone-exists"));
+          return;
+        }
+        toast.error(err?.data?.message || t("pages.auth.login-or-register.failed"));
       }
     });
   };
@@ -73,7 +90,7 @@ const RegisterCard = () => {
   };
 
   return (
-    <Card className="w-full max-w-[25rem] absolute top-1/2 right-0 -translate-y-1/2 shadow-lg bg-white rounded-sm">
+    <Card className="relative my-auto w-full max-w-[25rem] rounded-sm bg-white shadow-lg lg:absolute lg:right-0 lg:top-1/2 lg:-translate-y-1/2">
       <CardHeader>
         <CardTitle className="text-xl font-medium">
           {t("pages.auth.register.title")}
@@ -123,14 +140,30 @@ const RegisterCard = () => {
               <DialogBox
                 open={isOpenDialog}
                 onOpenChange={setIsOpenDialog}
-                className="bg-white rounded-sm"
+                className="max-w-[calc(100%-2rem)] overflow-hidden rounded-2xl border-0 bg-white p-0 shadow-2xl sm:max-w-md"
+                title={
+                  <span className="flex w-full items-center gap-3 bg-[#ee4d2d] px-6 py-5 text-left text-white">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/15">
+                      <Mail className="size-5" />
+                    </span>
+                    <span className="flex flex-col gap-1">
+                      <span className="text-base font-semibold leading-5">
+                        Xác nhận email
+                      </span>
+                      <span className="text-xs font-normal leading-4 text-orange-50">
+                        Mã xác minh sẽ được gửi đến hộp thư của bạn
+                      </span>
+                    </span>
+                  </span>
+                }
                 footer={
-                  <div className="flex justify-center gap-4 py-4">
+                  <div className="flex w-full flex-col-reverse gap-3 px-6 pb-6 pt-4 sm:flex-row sm:justify-end">
                     <Button
                       type="button"
                       variant="outline"
                       disabled={isPending}
                       onClick={() => setIsOpenDialog(false)}
+                      className="h-11 rounded-lg border-gray-200 px-6 text-gray-700 hover:border-orange-200 hover:bg-orange-50"
                     >
                       Hủy bỏ
                     </Button>
@@ -138,16 +171,42 @@ const RegisterCard = () => {
                       type="submit"
                       form="register-form"
                       disabled={isPending}
+                      className="h-11 rounded-lg bg-[#ee4d2d] px-6 text-white shadow-sm hover:bg-[#d94327]"
                     >
-                      {isPending ? "Đang gửi..." : "Gửi OTP"}
+                      {isPending ? (
+                        "Đang gửi..."
+                      ) : (
+                        <>
+                          <Send className="size-4" />
+                          Gửi mã xác minh
+                        </>
+                      )}
                     </Button>
                   </div>
                 }
               >
-                <span className="text-center text-sm font-medium text-grow-primary px-6">
-                  Chúng tôi sẽ gửi mã xác minh đến{" "}
-                  <b>{form.getValues("email")}</b>
-                </span>
+                <div className="px-6 pt-5">
+                  <p className="text-sm leading-6 text-gray-600">
+                    Vui lòng kiểm tra địa chỉ email trước khi tiếp tục.
+                  </p>
+                  <div className="mt-4 flex items-start gap-3 rounded-xl border border-orange-100 bg-orange-50/80 p-4">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-[#ee4d2d] shadow-sm">
+                      <Mail className="size-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium uppercase tracking-wide text-orange-700">
+                        Gửi mã xác minh đến
+                      </p>
+                      <p className="mt-1 break-all text-sm font-semibold text-gray-900">
+                        {form.getValues("email")}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-4 flex items-center gap-2 text-xs leading-5 text-gray-500">
+                    <ShieldCheck className="size-4 shrink-0 text-[#ee4d2d]" />
+                    Mã OTP giúp xác minh và bảo vệ tài khoản của bạn.
+                  </p>
+                </div>
               </DialogBox>
 
               <div className="flex items-center gap-4">

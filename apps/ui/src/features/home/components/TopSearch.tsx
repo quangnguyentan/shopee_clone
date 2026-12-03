@@ -42,13 +42,16 @@ const TopSearch = () => {
         >
           <CarouselContent>
             {data.map((item) => (
-              <CarouselItem key={item.id} className="basis-1/6 !p-0">
-                <Card className="border-none p-0 shadow-none h-72">
+              <CarouselItem
+                key={item.id}
+                className="basis-1/2 !p-0 sm:basis-1/3 lg:basis-1/6"
+              >
+                <Card className="h-64 border-none p-0 shadow-none sm:h-72">
                   <CardContent
                     className="flex items-center justify-center h-full p-0 w-full flex-col gap-4 hover:shadow-lg cursor-pointer"
                     onClick={() => {}}
                   >
-                    <div className="w-[90%] h-44 relative">
+                    <div className="relative h-36 w-[90%] sm:h-44">
                       <Image
                         draggable={false}
                         src={product_1}
@@ -69,7 +72,7 @@ const TopSearch = () => {
                       </div>
                     </div>
 
-                    <span className="text-start w-full px-2 text-lg line-clamp-2">
+                    <span className="line-clamp-2 w-full px-2 text-start text-sm sm:text-lg">
                       {item.name}
                     </span>
                   </CardContent>

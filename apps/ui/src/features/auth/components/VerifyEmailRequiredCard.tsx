@@ -43,7 +43,7 @@ export const VerifyEmailRequiredCard = ({ email }: Props) => {
   };
 
   return (
-    <Card className="w-full max-w-[25rem] absolute top-1/2 right-0 -translate-y-1/2 shadow-lg bg-white rounded-sm">
+    <Card className="relative my-auto w-full max-w-[25rem] rounded-sm bg-white shadow-lg lg:absolute lg:right-0 lg:top-1/2 lg:-translate-y-1/2">
       <CardHeader>
         <CardTitle className="text-xl font-medium text-red-primary ">
           Verify your email

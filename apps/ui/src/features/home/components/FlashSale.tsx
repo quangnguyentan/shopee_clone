@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import flash_sale from "@/src/assest/flash_sale.png";
 import { TimeBox } from "./TimeBox";
 import { Colon } from "./Colon";
@@ -12,7 +12,6 @@ import {
   CarouselPrevious,
 } from "@/src/components/shared/CarouselList";
 import { Card, CardContent } from "@/src/components/ui/card";
-import phone from "@/src/assest/phone.jpg";
 import mall from "@/src/assest/mall.png";
 import shop_mall_voucher from "@/src/assest/shop_mall_voucher.png";
 import Image from "next/image";
@@ -25,6 +24,7 @@ import {
   useGetFlashSaleItemsQuery,
 } from "@/src/common/api/flash-sale.api";
 import { getAssetUrl } from "@/src/lib/assets";
+import Link from "next/link";
 
 const FlashSale = () => {
   const { data: flashSale, isLoading: isFlashSaleLoading } =
@@ -32,10 +32,9 @@ const FlashSale = () => {
 
   const flashSaleId = flashSale?.id;
 
-  const { data: items = [] } = useGetFlashSaleItemsQuery(flashSaleId!, {
+  const { data: items = [] } = useGetFlashSaleItemsQuery(flashSaleId ?? 0, {
     skip: !flashSaleId,
   });
-  console.log(items, "items");
   const [time, setTime] = useState<number | null>(null);
 
   useEffect(() => {
@@ -92,10 +91,13 @@ const FlashSale = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-center gap-1 text-red-secondary cursor-pointer">
+          <Link
+            href="/flash-sale"
+            className="flex items-center justify-center gap-1 text-red-secondary"
+          >
             <span className="text-sm">Xem Tất Cả</span>
             <IoIosArrowForward size={14} />
-          </div>
+          </Link>
         </div>
         <Carousel
           opts={{
@@ -108,78 +110,67 @@ const FlashSale = () => {
           className="w-full"
         >
           <CarouselContent>
-            {items?.map((item, index) => (
-              <CarouselItem key={index} className="basis-1/5 !p-0">
-                <div className="grid grid-rows-1 h-full">
-                  {[0].map((row) => (
-                    <Card
-                      key={row}
-                      className="border-none p-0 shadow-none h-72"
-                    >
-                      <CardContent
-                        className="flex items-center justify-center h-full p-0 w-full flex-col gap-4 hover:shadow-lg cursor-pointer"
-                        onClick={() => {
-                          console.log(
-                            item?.product_variant?.product?.images?.filter(
-                              (i: A) => i?.is_primary,
-                            ),
+            {items.map((item) => (
+              <CarouselItem
+                key={item.id}
+                className="basis-1/2 !p-0 sm:basis-1/3 lg:basis-1/5"
+              >
+                <Link
+                  href={`/product/${item.product_variant.product.id}`}
+                  className="block h-full"
+                  aria-label={`Xem ${item.product_variant.product.name}`}
+                >
+                  <Card className="h-60 border-none p-0 shadow-none hover:shadow-lg sm:h-72">
+                    <CardContent className="flex h-full flex-col items-center justify-center gap-4 p-0">
+                      <div className="relative h-32 w-[90%] sm:h-44">
+                        {(() => {
+                          const product = item.product_variant.product;
+                          const image =
+                            product.images?.find((entry) => entry.is_primary) ??
+                            product.images?.[0];
+                          return (
+                            <Image
+                              src={getAssetUrl(image?.original ?? image?.url) ?? "/placeholder.png"}
+                              alt={product.name}
+                              fill
+                              unoptimized
+                              className="object-cover"
+                              sizes="(max-width: 768px) 100vw, 18vw"
+                            />
                           );
-                        }}
-                      >
-                        <div className="w-[90%] h-44 relative">
-                          <Image
-                            src={
-                              item?.product_variant?.product?.images?.find(
-                                (i: A) => i?.is_primary,
-                              )?.url ?? "/placeholder.png"
-                            }
-                            alt={
-                              item?.product_variant?.product?.name ??
-                              "product image"
-                            }
-                            fill
-                            className="object-cover"
-                            sizes="(max-width: 768px) 100vw, 90%"
-                            priority={false}
-                          />
-                          <div className="absolute top-0 right-0 bg-yellow-primary text-lightning flex items-center gap-1 rounded-bl-md">
-                            <BsLightningFill size={14} />
-                            <span className="text-sm font-semibold">
-                              ${item?.discount_percent}%
-                            </span>
-                          </div>
-                          <div className="absolute top-4 left-0 w-full h-full">
-                            <Image
-                              src={mall}
-                              alt="mall"
-                              className="object-cover w-6 h-5"
-                            />
-                          </div>
-                          <div className="absolute bottom-0 w-full h-full">
-                            <Image
-                              src={shop_mall_voucher}
-                              alt="shop_mall_voucher"
-                              className="w-full h-full"
-                            />
-                          </div>
+                        })()}
+                        <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-md bg-yellow-primary text-lightning">
+                          <BsLightningFill size={14} />
+                          <span className="text-sm font-semibold">
+                            {item.discount_percent}%
+                          </span>
                         </div>
-                        <div className="space-y-2 w-[70%] flex items-center justify-center flex-col">
-                          <strong className="text-red-primary text-xl font-normal flex gap-0.5">
-                            {item?.flash_price.toLocaleString()}
-                            <span className="">₫</span>
-                          </strong>
-                          <div className="h-4 relative w-full flex items-center justify-center">
-                            <span className="absolute top-0 left-0 w-full z-30 text-xs text-white font-semibold flex items-center justify-center">
-                              ĐANG BÁN CHẠY
-                            </span>
-                            <div className="h-4 bg-linear-sale absolute top-0 left-0 w-[20%] z-20 rounded-lg"></div>
-                            <div className="h-4 bg-red-tertiary absolute top-0 left-0 w-full z-10 rounded-lg"></div>
-                          </div>
+                        <Image
+                          src={mall}
+                          alt="Mall"
+                          className="absolute left-0 top-4 h-5 w-6 object-cover"
+                        />
+                        <Image
+                          src={shop_mall_voucher}
+                          alt=""
+                          className="absolute bottom-0 h-7 w-full object-cover"
+                        />
+                      </div>
+                      <div className="flex w-[70%] flex-col items-center justify-center space-y-2">
+                        <strong className="flex gap-0.5 text-base font-normal text-red-primary sm:text-xl">
+                          {item.flash_price.toLocaleString("vi-VN")}
+                          <span>₫</span>
+                        </strong>
+                        <div className="relative flex h-4 w-full items-center justify-center">
+                          <span className="absolute left-0 top-0 z-30 flex w-full items-center justify-center text-xs font-semibold text-white">
+                            CÒN {item.stock}
+                          </span>
+                          <div className="absolute left-0 top-0 z-10 h-4 w-full rounded-lg bg-red-tertiary" />
                         </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
               </CarouselItem>
             ))}
           </CarouselContent>

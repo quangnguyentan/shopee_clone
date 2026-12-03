@@ -38,6 +38,11 @@ export class FlashSaleController {
     return this.service.getActiveFlashSale();
   }
 
+  @Get('schedule')
+  getSchedule() {
+    return this.service.getSchedule();
+  }
+
   @Get(':id')
   @AuthRole('admin')
   findOne(@Param('id', ParseIntPipe) id: number) {

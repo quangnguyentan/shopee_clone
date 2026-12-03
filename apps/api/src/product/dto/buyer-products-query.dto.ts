@@ -56,6 +56,13 @@ export class BuyerProductsQueryDto extends PaginationDto {
     value === 'true' ? true : value === 'false' ? false : value,
   )
   @IsBoolean()
+  include_total?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
   mall_only?: boolean;
 
   @IsOptional()

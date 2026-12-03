@@ -42,10 +42,10 @@ module.exports = {
         9: "9 1 0%",
       },
       spacing: {
-        header: "119px",
+        header: "var(--header-height)",
       },
       height: {
-        "screen-minus-header": "calc(100vh - 119px)",
+        "screen-minus-header": "calc(100vh - var(--header-height))",
       },
     },
   },

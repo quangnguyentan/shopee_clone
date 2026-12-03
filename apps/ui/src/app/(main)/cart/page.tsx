@@ -560,8 +560,8 @@ const CartPage = () => {
           })}
 
           <section className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
-            <div className="mx-auto flex max-w-screen-xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-8">
-              <div className="flex items-center gap-4 text-sm">
+            <div className="mx-auto flex max-w-screen-xl flex-wrap items-center justify-between gap-4 px-4 py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-2 max-sm:gap-y-1 max-sm:px-3 max-sm:py-2 sm:px-8">
+              <div className="flex items-center gap-4 text-sm max-sm:col-span-2 max-sm:justify-between max-sm:text-xs">
                 <label className="flex items-center gap-2 text-gray-700">
                   <input
                     type="checkbox"
@@ -581,11 +581,11 @@ const CartPage = () => {
                   Xóa
                 </button>
               </div>
-              <div className="flex flex-1 items-center justify-end gap-5">
+              <div className="flex flex-1 items-center justify-end gap-5 max-sm:col-span-2 max-sm:w-full max-sm:justify-between max-sm:gap-2">
                 <div className="text-right">
                   <p className="text-sm text-gray-700">
                     Tổng cộng ({selectedItems.length} sản phẩm):{" "}
-                    <strong className="text-xl font-medium text-red-primary">
+                    <strong className="text-xl font-medium text-red-primary max-sm:text-base">
                       ₫{formatCurrency(selectedTotal)}
                     </strong>
                   </p>
@@ -597,7 +597,7 @@ const CartPage = () => {
                   type="button"
                   disabled={!selectedItems.length}
                   onClick={buySelected}
-                  className="rounded-sm bg-red-primary px-8 py-3 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-sm bg-red-primary px-8 py-3 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50 max-sm:px-5 max-sm:py-2"
                 >
                   Mua hàng
                 </button>
