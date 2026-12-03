@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { join } from 'path';
@@ -10,34 +11,32 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { ConfigService } from '@nestjs/config';
 import { Partitioners } from 'kafkajs';
+import { getKafkaConnectionOptions } from './kafka/kafka.config';
+import { KafkaEventPublisher } from './kafka/kafka-event-publisher.service';
 const BUYER_URL = process.env.BUYER_ENV;
 const ADMIN_URL = process.env.ADMIN_ENV;
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
-  const kafkaBrokers = (config.get<string>('KAFKA_BROKERS') ?? 'localhost:9092')
-    .split(',')
-    .map((broker) => broker.trim())
-    .filter(Boolean);
-  if (kafkaBrokers.length === 0) {
-    throw new Error('KAFKA_BROKERS must contain at least one broker');
+  const kafkaConnectionOptions = getKafkaConnectionOptions(config);
+  if (kafkaConnectionOptions) {
+    app.connectMicroservice<MicroserviceOptions>({
+      transport: Transport.KAFKA,
+      options: {
+        client: {
+          clientId: 'shopee-api-consumer',
+          ...kafkaConnectionOptions,
+        },
+        consumer: {
+          groupId: 'shopee-user-signals',
+        },
+        producer: {
+          createPartitioner: Partitioners.LegacyPartitioner,
+        },
+      },
+    });
   }
-  app.connectMicroservice<MicroserviceOptions>({
-    transport: Transport.KAFKA,
-    options: {
-      client: {
-        clientId: 'shopee-api-consumer',
-        brokers: kafkaBrokers,
-      },
-      consumer: {
-        groupId: 'shopee-user-signals',
-      },
-      producer: {
-        createPartitioner: Partitioners.LegacyPartitioner,
-      },
-    },
-  });
   app.use(bodyParser.json({ limit: '10mb' }));
   app.use(bodyParser.urlencoded({ limit: '10mb', extended: true }));
   app.use(cookieParser());
@@ -84,7 +83,17 @@ async function bootstrap() {
     jsonDocumentUrl: 'api/docs-json',
   });
 
-  await app.startAllMicroservices();
+  if (kafkaConnectionOptions) {
+    try {
+      await app.startAllMicroservices();
+    } catch (error) {
+      Logger.error(
+        'Kafka could not connect; the HTTP API will start with Kafka events disabled.',
+        error instanceof Error ? error.stack : String(error),
+      );
+      app.get(KafkaEventPublisher).disable();
+    }
+  }
   await app.listen(process.env.PORT ?? 8080, '0.0.0.0');
 }
 bootstrap();
