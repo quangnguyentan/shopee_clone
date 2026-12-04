@@ -17,7 +17,6 @@ import { toast } from "sonner";
 import { useSingleTabGuard } from "@/src/common/hooks/useSingleTabGuard";
 import { persistor } from "@/src/common/storage";
 import { refreshApi } from "@/src/common/config/refreshApi";
-import { Loading } from "@/src/components/shared/Loading";
 
 export default function AuthBootstrap({
   children,
@@ -28,13 +27,20 @@ export default function AuthBootstrap({
   const ran = useRef(false);
   const blocked = useSingleTabGuard();
 
-  const { bootstrapped } = useAppSelector((s) => s.auth);
+  const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated);
   const sessionId = useAppSelector((s) => s.user.sessionId);
 
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
     dispatch(startBootstrap());
+
+    if (!isAuthenticated) {
+      dispatch(clearMe());
+      dispatch(finishBootstrap());
+      return;
+    }
+
     (async () => {
       try {
         const res = await refreshApi.refresh();
@@ -51,7 +57,7 @@ export default function AuthBootstrap({
         dispatch(finishBootstrap());
       }
     })();
-  }, [dispatch]);
+  }, [dispatch, isAuthenticated]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -104,8 +110,6 @@ export default function AuthBootstrap({
       </div>
     );
   }
-
-  if (!bootstrapped) return <Loading />;
 
   return <>{children}</>;
 }
