@@ -80,17 +80,17 @@ const ShopeeMall = () => {
                   key={`page-${pageIndex}`}
                   className="h-full !basis-full !p-0"
                 >
-                  <div className="grid h-full grid-cols-2 grid-rows-4 gap-1 p-1 md:grid-cols-4 md:grid-rows-2 md:gap-2 md:p-2">
+                  <div className="grid h-full min-h-0 grid-cols-2 grid-rows-4 gap-1 p-1 md:grid-cols-4 md:grid-rows-2 md:gap-2 md:p-2">
                     {page.map((shop) => (
                       <Link
                         key={shop.id}
                         href={`/shop/${shop.id}`}
-                        className="min-w-0"
+                        className="min-h-0 min-w-0"
                         aria-label={`Xem cửa hàng ${shop.name}`}
                       >
-                        <Card className="h-full gap-0 border-none p-0 shadow-none hover:shadow-md">
-                          <CardContent className="flex h-full flex-col items-center gap-1 p-1">
-                            <div className="relative h-20 w-full overflow-hidden rounded-sm bg-white sm:h-28 md:h-[170px]">
+                        <Card className="h-full min-h-0 gap-0 border-none p-0 shadow-none hover:shadow-md">
+                          <CardContent className="flex h-full min-h-0 flex-col items-center gap-1 p-1 md:py-0">
+                            <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-sm bg-white">
                               <Image
                                 src={getAssetUrl(shop.logo) ?? ""}
                                 alt={shop.name}
@@ -99,7 +99,7 @@ const ShopeeMall = () => {
                                 className="object-contain"
                               />
                             </div>
-                            <span className="min-h-8 line-clamp-2 text-center text-xs leading-4 text-red-primary sm:min-h-10 sm:text-sm sm:leading-5 md:text-base">
+                            <span className="min-h-8 line-clamp-2 text-center text-xs leading-4 text-red-primary sm:min-h-10 sm:text-sm sm:leading-5 md:text-base md:leading-5">
                               {shop.name}
                             </span>
                           </CardContent>
