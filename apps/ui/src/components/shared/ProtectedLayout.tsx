@@ -36,7 +36,7 @@ export default function ProtectedLayout({
     router,
   ]);
 
-  if (!bootstrapped) return <Loading />;
+  if (!bootstrapped && isProtectedRoute) return <Loading />;
   if (
     (isAuthenticated && isAuthRoute) ||
     (!isAuthenticated && isProtectedRoute)

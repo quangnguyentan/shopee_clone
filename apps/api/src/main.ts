@@ -83,17 +83,15 @@ async function bootstrap() {
     jsonDocumentUrl: 'api/docs-json',
   });
 
+  await app.listen(process.env.PORT ?? 8080, '0.0.0.0');
   if (kafkaConnectionOptions) {
-    try {
-      await app.startAllMicroservices();
-    } catch (error) {
+    void app.startAllMicroservices().catch((error: unknown) => {
       Logger.error(
-        'Kafka could not connect; the HTTP API will start with Kafka events disabled.',
+        'Kafka could not connect; the HTTP API will continue with Kafka events disabled.',
         error instanceof Error ? error.stack : String(error),
       );
       app.get(KafkaEventPublisher).disable();
-    }
+    });
   }
-  await app.listen(process.env.PORT ?? 8080, '0.0.0.0');
 }
 bootstrap();
